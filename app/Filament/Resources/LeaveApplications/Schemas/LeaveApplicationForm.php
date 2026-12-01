@@ -123,7 +123,7 @@ class LeaveApplicationForm
             ->orderBy('last_name')
             ->orderBy('first_name')
             ->get()
-            ->mapWithKeys(fn (Employee $employee): array => [$employee->id => "{$employee->full_name} — {$employee->employee_number}"])
+            ->mapWithKeys(fn (Employee $employee): array => [$employee->id => $employee->nameAndItem()])
             ->all();
     }
 

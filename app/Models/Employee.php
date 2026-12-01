@@ -18,12 +18,14 @@ use Spatie\Activitylog\Models\Concerns\LogsActivity;
 use Spatie\Activitylog\Support\LogOptions;
 
 #[Fillable([
-    'employee_number',
+    'plantilla_item',
     'last_name',
     'first_name',
     'middle_name',
     'suffix',
     'position',
+    'salary_grade',
+    'salary_step',
     'photo_path',
     'office_id',
     'employment_status',
@@ -62,6 +64,32 @@ class Employee extends Model
     }
 
     /** A link to their photo that works for half an hour, or null without one. */
+    /**
+     * Their monthly salary in $year (this year by default), from the salary
+     * schedule by their grade and step; null without a grade, or with no
+     * schedule yet. A grade without a step is read at step 1.
+     */
+    public function monthlySalary(?int $year = null): ?string
+    {
+        if ($this->salary_grade === null) {
+            return null;
+        }
+
+        return SalarySchedule::monthlySalary($this->salary_grade, $this->salary_step ?? 1, $year ?? today()->year);
+    }
+
+    /** "2019-0042 · Nursing Service", or the office alone for staff with no plantilla item. */
+    public function itemAndOffice(): string
+    {
+        return collect([$this->plantilla_item, $this->office?->name ?? 'No office'])->filter()->implode(' · ');
+    }
+
+    /** "Dela Cruz, Juan S. — 2019-0042", or the name alone: a pick list's line. */
+    public function nameAndItem(): string
+    {
+        return $this->full_name.($this->plantilla_item ? " — {$this->plantilla_item}" : '');
+    }
+
     public function photoUrl(): ?string
     {
         return filled($this->photo_path)
@@ -171,6 +199,8 @@ class Employee extends Model
             'date_separated' => 'date',
             'is_active' => 'boolean',
             'flexitime' => 'boolean',
+            'salary_grade' => 'integer',
+            'salary_step' => 'integer',
         ];
     }
 }

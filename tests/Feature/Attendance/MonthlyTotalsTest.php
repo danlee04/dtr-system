@@ -175,10 +175,10 @@ class MonthlyTotalsTest extends TestCase
 
     public function test_the_sheet_has_a_row_for_every_employee_of_every_office(): void
     {
-        $ana = $this->staff(['last_name' => 'Abad', 'first_name' => 'Ana', 'employee_number' => '2019-0001']);
-        $this->staff(['last_name' => 'Bautista', 'first_name' => 'Ben', 'employee_number' => '2019-0002']);
+        $ana = $this->staff(['last_name' => 'Abad', 'first_name' => 'Ana', 'plantilla_item' => '2019-0001']);
+        $this->staff(['last_name' => 'Bautista', 'first_name' => 'Ben', 'plantilla_item' => '2019-0002']);
         Employee::factory()->for(Office::factory()->create(['name' => 'Pharmacy']))
-            ->create(['last_name' => 'Cruz', 'first_name' => 'Carlo', 'middle_name' => null, 'employee_number' => '2019-0003']);
+            ->create(['last_name' => 'Cruz', 'first_name' => 'Carlo', 'middle_name' => null, 'plantilla_item' => '2019-0003']);
         $this->upload($ana, '2026-10-01', '2026-10-01', '08:30');
 
         // Late and undertime are Excel durations, read back as intervals: shown here as "h:mm".
@@ -194,7 +194,7 @@ class MonthlyTotalsTest extends TestCase
 
     public function test_a_name_that_starts_with_an_equals_sign_stays_text_in_the_sheet(): void
     {
-        $this->staff(['last_name' => '=HYPERLINK("http://example.test")', 'first_name' => 'Ana', 'employee_number' => '=1+1']);
+        $this->staff(['last_name' => '=HYPERLINK("http://example.test")', 'first_name' => 'Ana', 'plantilla_item' => '=1+1']);
         $path = tempnam(sys_get_temp_dir(), 'summary');
         app(MonthlyTotals::class)->writeXlsx($this->nursing, CarbonImmutable::parse('2026-10-01'), $path);
 

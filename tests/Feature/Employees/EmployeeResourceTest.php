@@ -40,7 +40,7 @@ class EmployeeResourceTest extends TestCase
     private function validForm(array $overrides = []): array
     {
         return array_merge([
-            'employee_number' => '2019-0042',
+            'plantilla_item' => '2019-0042',
             'office_id' => Office::factory()->create()->id,
             'last_name' => 'Dela Cruz',
             'first_name' => 'Juan',
@@ -76,13 +76,44 @@ class EmployeeResourceTest extends TestCase
     public function test_the_employees_are_listed_by_last_name_then_first_name(): void
     {
         // Added, and numbered, out of name order.
-        $santos = Employee::factory()->create(['employee_number' => '0001', 'last_name' => 'Santos', 'first_name' => 'Ana']);
-        $pedroCruz = Employee::factory()->create(['employee_number' => '0002', 'last_name' => 'Cruz', 'first_name' => 'Pedro']);
-        $abad = Employee::factory()->create(['employee_number' => '0003', 'last_name' => 'Abad', 'first_name' => 'Zeny']);
-        $juanCruz = Employee::factory()->create(['employee_number' => '0004', 'last_name' => 'Cruz', 'first_name' => 'Juan']);
+        $santos = Employee::factory()->create(['plantilla_item' => '0001', 'last_name' => 'Santos', 'first_name' => 'Ana']);
+        $pedroCruz = Employee::factory()->create(['plantilla_item' => '0002', 'last_name' => 'Cruz', 'first_name' => 'Pedro']);
+        $abad = Employee::factory()->create(['plantilla_item' => '0003', 'last_name' => 'Abad', 'first_name' => 'Zeny']);
+        $juanCruz = Employee::factory()->create(['plantilla_item' => '0004', 'last_name' => 'Cruz', 'first_name' => 'Juan']);
 
         Livewire::test(ListEmployees::class)
             ->assertCanSeeTableRecords([$abad, $juanCruz, $pedroCruz, $santos], inOrder: true);
+    }
+
+    public function test_a_job_order_employee_needs_no_plantilla_item(): void
+    {
+        // Job order and contract of service staff hold no plantilla item (HR, 2026-12-01).
+        Livewire::test(ListEmployees::class)->mountAction('create')
+            ->fillForm($this->validForm(['plantilla_item' => null, 'employment_status' => EmploymentStatus::JobOrder->value]))
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertNull(Employee::sole()->plantilla_item);
+    }
+
+    public function test_hr_sets_the_salary_grade_and_step_and_the_salary_follows_the_years_schedule(): void
+    {
+        // SG 11 Step 2 is 31,820 on the 2026 schedule (EO No. 64, third tranche), which the migration loads.
+        Livewire::test(ListEmployees::class)->mountAction('create')
+            ->fillForm($this->validForm(['salary_grade' => 11, 'salary_step' => 2]))
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->travelTo('2026-12-01');
+        $this->assertSame('31820.00', Employee::sole()->monthlySalary());
+    }
+
+    public function test_a_step_needs_a_grade(): void
+    {
+        Livewire::test(ListEmployees::class)->mountAction('create')
+            ->fillForm($this->validForm(['salary_grade' => null, 'salary_step' => 2]))
+            ->callMountedAction()
+            ->assertHasFormErrors(['salary_grade']);
     }
 
     public function test_hr_adds_an_employee(): void
@@ -92,7 +123,7 @@ class EmployeeResourceTest extends TestCase
             ->callMountedAction()
             ->assertHasNoFormErrors();
 
-        $employee = Employee::firstWhere('employee_number', '2019-0042');
+        $employee = Employee::firstWhere('plantilla_item', '2019-0042');
 
         // Kept as text: to the device, "0042" and "42" are different people.
         $this->assertSame('0042', $employee->biometric_id);
@@ -175,7 +206,7 @@ class EmployeeResourceTest extends TestCase
     {
         $this->travelTo('2026-10-27');
         $office = Office::factory()->create(['name' => 'Nursing Service']);
-        $active = Employee::factory()->for($office)->create(['position' => 'Nurse II', 'employee_number' => '2019-0042']);
+        $active = Employee::factory()->for($office)->create(['position' => 'Nurse II', 'plantilla_item' => '2019-0042']);
         $separated = Employee::factory()->create(['date_separated' => '2026-09-30']);
 
         $this->get(EmployeeResource::getUrl('view', ['record' => $active]))

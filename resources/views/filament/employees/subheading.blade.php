@@ -16,8 +16,10 @@
         <span class="dtr-chip-dot" aria-hidden="true"></span>
         {{ $status['label'] }}
     </span>
-    <span class="dtr-chip">
-        <x-filament::icon :icon="Heroicon::OutlinedIdentification" class="dtr-chip-icon" />
-        <span class="fi-sr-only">Employee No. </span>{{ $employee->employee_number }}
-    </span>
+    @if (filled($employee->plantilla_item))
+        <span class="dtr-chip">
+            <x-filament::icon :icon="Heroicon::OutlinedIdentification" class="dtr-chip-icon" />
+            <span class="fi-sr-only">Plantilla item </span>{{ $employee->plantilla_item }}
+        </span>
+    @endif
 </span>

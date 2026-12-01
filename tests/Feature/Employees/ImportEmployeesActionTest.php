@@ -16,7 +16,7 @@ class ImportEmployeesActionTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const HEADER = 'employee_number,last_name,first_name,middle_name,suffix,office,employment_status,biometric_id,date_hired';
+    private const HEADER = 'plantilla_item,last_name,first_name,middle_name,suffix,office,employment_status,biometric_id,date_hired';
 
     protected function setUp(): void
     {
@@ -41,7 +41,7 @@ class ImportEmployeesActionTest extends TestCase
             ->assertHasNoActionErrors()
             ->assertNotified('Imported: 1 new, 0 updated, 0 unchanged');
 
-        $this->assertDatabaseHas('employees', ['employee_number' => '2019-0042', 'biometric_id' => '0042']);
+        $this->assertDatabaseHas('employees', ['plantilla_item' => '2019-0042', 'biometric_id' => '0042']);
     }
 
     public function test_the_uploaded_file_is_not_kept(): void

@@ -311,8 +311,9 @@ grid's own size made them loud).
 | `.dtr-grid-hr` / `.dtr-grid-hr-tag` | A time HR copied in: the time as text, then a blue "HR" tag |
 | `.dtr-grid-printed` | A printed time HR may correct: plain text on a Filament link action, a dotted underline on hover or focus |
 
-- **Names:** surname first ("Dela Cruz, Juan S."). The employee number goes under
-  the name in grey, with the office when every office is listed.
+- **Names:** surname first ("Dela Cruz, Juan S."). The plantilla item (the employee
+  number until 2026-12-01; blank for job order and contract of service) goes under
+  the name in grey, with the office when every office is listed (`Employee::itemAndOffice()`).
 - **Values:** numbers are right-aligned. A report shows "—" where there is no value.
 
 ### Inputs and forms
@@ -350,7 +351,7 @@ grid's own size made them loud).
 The modal over the DTR uploads list, headed with the employee's name and the
 month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
 
-- **Who:** the photo or initials (`x-filament::avatar`), then the employee number
+- **Who:** the photo or initials (`x-filament::avatar`), then the plantilla item
   and office, the schedule the month was measured against (ending "· Flexi"
   for an employee on flexitime), and the printed name
   with who uploaded it (`.dtr-record-head`, `.dtr-record-line`, `.dtr-record-sub`).
@@ -484,8 +485,12 @@ Filament notifications:
   beside Quick Actions, four tiles two by two (File Leave, My DTR, History, Leave
   Types); then Your DTR for the latest month (grey figure cards, Missing taps
   amber when any, "Check my DTR →") beside Waiting for approval (list rows, each
-  with Print); a navy icon before each card title. Three columns from 1280px;
-  balances and the DTR full width from 768px; one column on phones. An employee's
+  with Print), and under it Leave credits (2026-12-01): a small table of the last
+  month credited, VL and SL rows, Earned · Correction (days without pay found after
+  it was credited, with a minus sign) · Total in bold (`.dtr-dash-credits`); Your
+  DTR spans both rows beside them. A navy icon before each card title. Three
+  columns from 1280px; balances and the DTR full width from 768px, Leave credits
+  full width under them; one column on phones. An employee's
   pages have no topbar, so their titles have 32px above them, not 16px.
 
 ### An employee's page
@@ -521,6 +526,11 @@ Laid out after a reference HR chose, and the only page with a heading on screen.
   across on a tablet, one on a phone. Headings, not cards, each marked with a
   short amber bar (`.dtr-form-section`), a rule between sections
   (`.dtr-form-section-divided`).
+- **Salary Schedule** (Personnel, 2026-12-01): the entry grid for the DBM's salary
+  schedule of a year, `.dtr-grid.is-salary`: SG 1 to 33 down a narrow name column,
+  Step 1 to 8 across, each box filling its column so the eight fit 768px; whole
+  pesos shown without ".00"; a Year select in the header, a "New year (2027)"
+  header button that copies the latest year, Save and the unsaved count in the bar.
 - **Balances** (Leave; it took Opening Balances' place in the sidebar, which now
   opens from its "Opening balances" button, and a Save there that changed
   something comes back here with its notice): the entry grid with Office and Month
@@ -577,7 +587,7 @@ Everyone's own page, from the user menu (`App\Filament\Pages\Auth\ChangePassword
   uploader on the left and, beside it, the name (20px semibold), the position
   and office in grey, and "Click the photo to change it." (`.dtr-profile-identity`).
 - **Employment:** a compact, divided section with inline labels, one fact a row:
-  Employee No., Office, Position, Employment status, Date hired, Schedule. Shown,
+  Plantilla item, Office, Position, Employment status, Date hired, Schedule. Shown,
   never typed, with "As HR keeps it. Ask HR to correct anything here."
 - **Account:** the email, then the new password (optional for an employee, who
   may save only a photo), its confirmation and the current password.

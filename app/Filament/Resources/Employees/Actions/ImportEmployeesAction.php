@@ -31,7 +31,7 @@ class ImportEmployeesAction extends Action
             ->icon(Heroicon::OutlinedArrowUpTray)
             ->authorize('create', Employee::class)
             ->modalHeading('Import employees')
-            ->modalDescription('Columns: '.implode(', ', EmployeeImporter::COLUMNS).'. In Excel, format employee_number and biometric_id as Text so leading zeros survive. An employee number already on file updates that employee; a blank cell keeps the current value.')
+            ->modalDescription('Columns: '.implode(', ', EmployeeImporter::COLUMNS).'. In Excel, format plantilla_item and biometric_id as Text so leading zeros survive. An employee number already on file updates that employee; a blank cell keeps the current value.')
             ->modalSubmitActionLabel('Import')
             ->schema([
                 FileUpload::make('file')

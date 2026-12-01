@@ -61,8 +61,9 @@ class ChangePassword extends EditProfile
                     ->compact()
                     ->divided()
                     ->schema([
-                        TextEntry::make('employee.employee_number')
-                            ->label('Employee No.'),
+                        TextEntry::make('employee.plantilla_item')
+                            ->label('Plantilla item')
+                            ->placeholder('—'),
                         TextEntry::make('employee.office.name')
                             ->label('Office')
                             ->placeholder('—'),

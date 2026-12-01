@@ -118,7 +118,7 @@ class DtrPdfReaderTest extends TestCase
 
     public function test_rejects_a_file_that_is_not_a_pdf(): void
     {
-        $this->assertUnreadable("employee_number,last_name\n", 'It is not a PDF the app can open.');
+        $this->assertUnreadable("plantilla_item,last_name\n", 'It is not a PDF the app can open.');
     }
 
     public function test_reads_the_it_units_own_samples(): void

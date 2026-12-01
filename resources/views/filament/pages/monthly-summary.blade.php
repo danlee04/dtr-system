@@ -67,7 +67,7 @@
                             <tr wire:key="summary-{{ $employee->id }}" @class(['is-muted' => $dtr === null])>
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
-                                    <span class="dtr-grid-sub">{{ $employee->employee_number }} · {{ $employee->office->name }}</span>
+                                    <span class="dtr-grid-sub">{{ $employee->itemAndOffice() }}</span>
                                 </th>
                                 @foreach ([[$dtr?->late, $dtr?->lateCount], [$dtr?->undertime, $dtr?->undertimeCount]] as [$minutes, $times])
                                     <td class="dtr-grid-value dtr-grid-divider">

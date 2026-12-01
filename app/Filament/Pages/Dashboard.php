@@ -109,6 +109,7 @@ class Dashboard extends BaseDashboard
         return [
             'employee' => $employee,
             'balances' => $ledger->balances($employee),
+            'credit' => $ledger->lastCredit($employee),
             'dtr' => $dtr,
             'computed' => $dtr?->isComputed() ? $dtr->computed() : null,
             'pending' => LeaveApplication::query()

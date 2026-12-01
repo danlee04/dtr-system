@@ -62,7 +62,7 @@
                             <tr wire:key="habitual-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
-                                    <span class="dtr-grid-sub">{{ $employee->employee_number }} · {{ $employee->office->name }}</span>
+                                    <span class="dtr-grid-sub">{{ $employee->itemAndOffice() }}</span>
                                 </th>
                                 @foreach ($lates as $count)
                                     <td class="dtr-grid-value">

@@ -120,7 +120,7 @@ final class HabitualTardiness
         $writer->addRow(new Row([new StringCell('Habitual tardiness: '.self::label($year, $half), null)], $bold));
         $writer->addRow(Row::fromValues([]));
         $writer->addRow(Row::fromValues([
-            'Employee', 'Employee No.', 'Office',
+            'Employee', 'Plantilla item', 'Office',
             ...array_map(fn (CarbonImmutable $month): string => $month->format('M'), self::months($year, $half)),
             'Habitual', 'Months',
         ], $bold));
@@ -129,7 +129,7 @@ final class HabitualTardiness
             // Text goes in as text: OpenSpout reads anything starting with "=" as a formula, even a name.
             $writer->addRow(new Row([
                 new StringCell($employee->full_name, null),
-                new StringCell($employee->employee_number, null),
+                new StringCell($employee->plantilla_item ?? '', null),
                 new StringCell($employee->office->name, null),
                 ...array_map(Cell::fromValue(...), array_values($lates)),
                 new StringCell($habitual !== [] ? 'Yes' : '', null),

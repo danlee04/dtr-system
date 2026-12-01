@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\LedgerKind;
 use App\Filament\Pages\Dashboard;
 use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
+use App\Models\LeaveLedgerEntry;
 use App\Models\Office;
 use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
@@ -80,6 +82,21 @@ class DashboardPageTest extends TestCase
             ->assertSeeInOrder(['Dashboard', 'Leave balance', 'Vacation', 'Quick Actions', 'File Leave', 'My DTR', 'History', 'Leave Types'])
             ->assertSeeHtml('class="dtr-emp-cards"')
             ->assertSeeHtml('dtr-dash-actions is-tiles');
+    }
+
+    public function test_an_employee_sees_the_credits_of_the_last_month_credited(): void
+    {
+        // The month's credit, what days without pay found later took from it, and the two together (HR, 2026-12-01).
+        $account = User::factory()->employee()->create();
+
+        foreach (['VL', 'SL'] as $type) {
+            LeaveLedgerEntry::factory()->for($account->employee)->create(['leave_type' => $type, 'days' => '1.250', 'kind' => LedgerKind::MonthlyCredit, 'period' => '2026-10', 'posted_on' => '2026-10-31']);
+            LeaveLedgerEntry::factory()->for($account->employee)->create(['leave_type' => $type, 'days' => '-0.042', 'kind' => LedgerKind::CreditCorrection, 'period' => '2026-10', 'posted_on' => '2026-11-05']);
+        }
+
+        $this->actingAs($account)
+            ->get('/')
+            ->assertSeeInOrder(['Leave credits', 'October 2026', 'Vacation', '1.250', "\u{2212}0.042", '1.208', 'Sick', '1.250', "\u{2212}0.042", '1.208']);
     }
 
     public function test_the_dashboard_shows_how_many_dtrs_are_final_and_the_offices_not_done(): void

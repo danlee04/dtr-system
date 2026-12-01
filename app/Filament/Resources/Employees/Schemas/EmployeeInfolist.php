@@ -39,8 +39,9 @@ class EmployeeInfolist
                             ->inlineLabel()
                             ->columnSpan(['lg' => 2])
                             ->schema([
-                                TextEntry::make('employee_number')
-                                    ->label('Employee No.'),
+                                TextEntry::make('plantilla_item')
+                                    ->label('Plantilla item')
+                                    ->placeholder('—'),
                                 TextEntry::make('office.name')
                                     ->label('Office'),
                                 TextEntry::make('position')
@@ -49,6 +50,16 @@ class EmployeeInfolist
                                     ->label('Employment Status')
                                     ->badge()
                                     ->color('success'),
+                                TextEntry::make('salary_grade')
+                                    ->label('Salary Grade')
+                                    ->formatStateUsing(fn (int $state, Employee $record): string => "SG {$state} · Step ".($record->salary_step ?? 1))
+                                    ->placeholder('—'),
+                                // From this year's Salary Schedule by the grade and step (HR, 2026-12-01).
+                                TextEntry::make('monthly_salary')
+                                    ->label('Monthly Salary')
+                                    ->state(fn (Employee $record): ?string => $record->monthlySalary())
+                                    ->money('PHP')
+                                    ->placeholder('—'),
                                 // How long they have served, to the day they left if they have.
                                 TextEntry::make('date_hired')
                                     ->label('Date Hired')

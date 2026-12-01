@@ -17,15 +17,17 @@ use SplTempFileObject;
  * file: a half-imported list is harder to put right than a rejected one,
  * because nobody can tell which half made it in.
  *
- * An employee number already on file updates that employee. A blank optional
- * cell leaves the current value alone, so re-importing an old file cannot
- * erase a biometric ID that HR has set since.
+ * A plantilla item already on file updates that employee; a row with none
+ * (job order and contract of service staff hold none, HR 2026-12-01) updates
+ * the employee of the same name, or adds one. A blank optional cell leaves
+ * the current value alone, so re-importing an old file cannot erase a
+ * biometric ID that HR has set since.
  */
 class EmployeeImporter
 {
     /** @var list<string> */
     public const COLUMNS = [
-        'employee_number',
+        'plantilla_item',
         'last_name',
         'first_name',
         'middle_name',
@@ -38,7 +40,6 @@ class EmployeeImporter
 
     /** @var list<string> */
     private const REQUIRED = [
-        'employee_number',
         'last_name',
         'first_name',
         'office',
@@ -47,6 +48,7 @@ class EmployeeImporter
 
     /** @var list<string> */
     private const OPTIONAL = [
+        'plantilla_item',
         'middle_name',
         'suffix',
         'biometric_id',
@@ -55,7 +57,7 @@ class EmployeeImporter
 
     /** @var array<string, int> */
     private const MAX_LENGTHS = [
-        'employee_number' => 30,
+        'plantilla_item' => 50,
         'last_name' => 100,
         'first_name' => 100,
         'middle_name' => 100,
@@ -105,7 +107,9 @@ class EmployeeImporter
                 $errors[] = "Row {$line}: {$error}";
             }
 
-            $seenNumbers[$row['employee_number']] ??= $line;
+            if ($row['plantilla_item'] !== '') {
+                $seenNumbers[$row['plantilla_item']] ??= $line;
+            }
 
             if ($row['biometric_id'] !== '') {
                 $seenBiometricIds[$row['biometric_id']] ??= $line;
@@ -135,7 +139,7 @@ class EmployeeImporter
         $updated = 0;
 
         foreach ($rows as $row) {
-            $employee = Employee::firstOrNew(['employee_number' => $row['employee_number']]);
+            $employee = $this->existing($row) ?? new Employee;
             $employee->fill($this->attributes($row, $offices, $employee->exists));
 
             if (! $employee->exists) {
@@ -158,7 +162,7 @@ class EmployeeImporter
     private function attributes(array $row, array $offices, bool $exists): array
     {
         $attributes = [
-            'employee_number' => $row['employee_number'],
+            'plantilla_item' => $row['plantilla_item'],
             'last_name' => $row['last_name'],
             'first_name' => $row['first_name'],
             'middle_name' => $row['middle_name'],
@@ -209,12 +213,12 @@ class EmployeeImporter
             }
         }
 
-        $number = $row['employee_number'];
+        $number = $row['plantilla_item'];
 
         if ($number !== '' && isset($seenNumbers[$number])) {
-            $errors[] = "employee_number {$number} already appears on row {$seenNumbers[$number]}.";
-        } elseif ($number !== '' && Employee::onlyTrashed()->where('employee_number', $number)->exists()) {
-            $errors[] = "employee_number {$number} belongs to a deleted employee. Restore that employee first.";
+            $errors[] = "plantilla_item {$number} already appears on row {$seenNumbers[$number]}.";
+        } elseif ($number !== '' && Employee::onlyTrashed()->where('plantilla_item', $number)->exists()) {
+            $errors[] = "plantilla_item {$number} belongs to a deleted employee. Restore that employee first.";
         }
 
         if ($row['office'] !== '' && ! isset($offices[mb_strtolower($row['office'])])) {
@@ -233,7 +237,7 @@ class EmployeeImporter
             $errors[] = "biometric_id {$biometricId} already appears on row {$seenBiometricIds[$biometricId]}.";
         } elseif ($biometricId !== '' && Employee::withTrashed()
             ->where('biometric_id', $biometricId)
-            ->where('employee_number', '!=', $number)
+            ->when($this->existing($row), fn ($query, Employee $existing) => $query->whereKeyNot($existing->getKey()))
             ->exists()) {
             $errors[] = "biometric_id {$biometricId} already belongs to another employee.";
         }
@@ -272,14 +276,34 @@ class EmployeeImporter
     }
 
     /**
-     * "Employee Number", "employee number" and "EMPLOYEE_NUMBER" all mean
-     * employee_number.
+     * The employee a row updates: by its plantilla item, or, with none, by
+     * the same last, first and middle name; null when it is a new employee.
+     *
+     * @param  array<string, string>  $row
+     */
+    private function existing(array $row): ?Employee
+    {
+        if ($row['plantilla_item'] !== '') {
+            return Employee::query()->where('plantilla_item', $row['plantilla_item'])->first();
+        }
+
+        return Employee::query()
+            ->where('last_name', $row['last_name'])
+            ->where('first_name', $row['first_name'])
+            ->where(fn ($query) => $row['middle_name'] === '' ? $query->whereNull('middle_name')->orWhere('middle_name', '') : $query->where('middle_name', $row['middle_name']))
+            ->first();
+    }
+
+    /**
+     * "Plantilla Item", "plantilla item" and "PLANTILLA_ITEM" all mean
+     * plantilla_item; so does "Employee Number", what HR's older files call
+     * it (2026-12-01).
      */
     private function normalizeHeading(?string $heading): string
     {
-        $snake = preg_replace('/[^a-z0-9]+/', '_', mb_strtolower(trim((string) $heading))) ?? '';
+        $snake = trim(preg_replace('/[^a-z0-9]+/', '_', mb_strtolower(trim((string) $heading))) ?? '', '_');
 
-        return trim($snake, '_');
+        return $snake === 'employee_number' ? 'plantilla_item' : $snake;
     }
 
     /**

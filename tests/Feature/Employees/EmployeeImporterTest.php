@@ -14,7 +14,7 @@ class EmployeeImporterTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const HEADER = 'employee_number,last_name,first_name,middle_name,suffix,office,employment_status,biometric_id,date_hired';
+    private const HEADER = 'plantilla_item,last_name,first_name,middle_name,suffix,office,employment_status,biometric_id,date_hired';
 
     protected function setUp(): void
     {
@@ -48,11 +48,11 @@ class EmployeeImporterTest extends TestCase
         $this->assertTrue($result->isSuccessful(), implode("\n", $result->errors));
         $this->assertSame(2, $result->created);
 
-        $juan = Employee::firstWhere('employee_number', '2019-0042');
+        $juan = Employee::firstWhere('plantilla_item', '2019-0042');
         $this->assertSame('0042', $juan->biometric_id);
         $this->assertSame('2019-03-01', $juan->date_hired->toDateString());
 
-        $ana = Employee::firstWhere('employee_number', '2020-0007');
+        $ana = Employee::firstWhere('plantilla_item', '2020-0007');
         $this->assertSame(EmploymentStatus::Coterminous, $ana->employment_status);
         $this->assertNull($ana->biometric_id);
         $this->assertSame('2020-10-06', $ana->date_hired->toDateString());
@@ -89,10 +89,10 @@ class EmployeeImporterTest extends TestCase
         );
     }
 
-    public function test_an_existing_employee_number_updates_that_employee(): void
+    public function test_an_existing_plantilla_item_updates_that_employee(): void
     {
         $employee = Employee::factory()->create([
-            'employee_number' => '2019-0042',
+            'plantilla_item' => '2019-0042',
             'office_id' => Office::firstWhere('name', 'Nursing Service')->id,
         ]);
 
@@ -106,14 +106,14 @@ class EmployeeImporterTest extends TestCase
     public function test_a_blank_cell_keeps_a_biometric_id_already_set(): void
     {
         // Re-importing last month's file must not undo the IDs HR mapped since.
-        $employee = Employee::factory()->withBiometricId('0042')->create(['employee_number' => '2019-0042']);
+        $employee = Employee::factory()->withBiometricId('0042')->create(['plantilla_item' => '2019-0042']);
 
         $this->import(self::HEADER, '2019-0042,Dela Cruz,Juan,,,Nursing Service,Permanent,,');
 
         $this->assertSame('0042', $employee->fresh()->biometric_id);
     }
 
-    public function test_the_same_employee_number_twice_is_refused(): void
+    public function test_the_same_plantilla_item_twice_is_refused(): void
     {
         $result = $this->import(
             self::HEADER,
@@ -121,12 +121,12 @@ class EmployeeImporterTest extends TestCase
             '2019-0042,Reyes,Ana,,,Nursing Service,Permanent,,',
         );
 
-        $this->assertSame(['Row 3: employee_number 2019-0042 already appears on row 2.'], $result->errors);
+        $this->assertSame(['Row 3: plantilla_item 2019-0042 already appears on row 2.'], $result->errors);
     }
 
     public function test_a_biometric_id_held_by_another_employee_is_refused(): void
     {
-        Employee::factory()->withBiometricId('0042')->create(['employee_number' => '2018-0001']);
+        Employee::factory()->withBiometricId('0042')->create(['plantilla_item' => '2018-0001']);
 
         $result = $this->import(self::HEADER, '2019-0042,Dela Cruz,Juan,,,Nursing Service,Permanent,0042,');
 
@@ -135,12 +135,12 @@ class EmployeeImporterTest extends TestCase
 
     public function test_a_deleted_employees_number_is_refused(): void
     {
-        Employee::factory()->create(['employee_number' => '2019-0042'])->delete();
+        Employee::factory()->create(['plantilla_item' => '2019-0042'])->delete();
 
         $result = $this->import(self::HEADER, '2019-0042,Dela Cruz,Juan,,,Nursing Service,Permanent,,');
 
         $this->assertSame(
-            ['Row 2: employee_number 2019-0042 belongs to a deleted employee. Restore that employee first.'],
+            ['Row 2: plantilla_item 2019-0042 belongs to a deleted employee. Restore that employee first.'],
             $result->errors,
         );
     }
@@ -164,12 +164,25 @@ class EmployeeImporterTest extends TestCase
 
     public function test_columns_may_come_in_any_order_and_any_case(): void
     {
+        // HR's older files still say "Employee Number": it is read as the plantilla item (2026-12-01).
         $result = $this->import(
             'Office,Employee Number,Last Name,First Name,Middle Name,Suffix,Employment Status,Biometric ID,Date Hired',
             'Nursing Service,2019-0042,Dela Cruz,Juan,,,Permanent,,',
         );
 
         $this->assertTrue($result->isSuccessful(), implode("\n", $result->errors));
+        $this->assertSame('Juan', Employee::firstWhere('plantilla_item', '2019-0042')->first_name);
+    }
+
+    public function test_job_order_staff_come_in_without_a_plantilla_item_and_are_found_again_by_name(): void
+    {
+        // Job order and contract of service staff hold no plantilla item (HR, 2026-12-01).
+        $this->import(self::HEADER, ',Reyes,Ana,Lopez,,Nursing Service,Job Order,,');
+        $result = $this->import(self::HEADER, ',Reyes,Ana,Lopez,,Nursing Service,Job Order,0042,');
+
+        $this->assertTrue($result->isSuccessful(), implode("\n", $result->errors));
+        $ana = Employee::sole();
+        $this->assertSame([null, '0042'], [$ana->plantilla_item, $ana->biometric_id]);
     }
 
     public function test_trailing_empty_columns_from_excel_are_ignored(): void
@@ -184,7 +197,7 @@ class EmployeeImporterTest extends TestCase
 
     public function test_a_missing_column_is_named(): void
     {
-        $result = $this->import('employee_number,last_name,first_name', '2019-0042,Dela Cruz,Juan');
+        $result = $this->import('plantilla_item,last_name,first_name', '2019-0042,Dela Cruz,Juan');
 
         $this->assertSame(
             ['Row 1: missing column(s): middle_name, suffix, office, employment_status, biometric_id, date_hired.'],

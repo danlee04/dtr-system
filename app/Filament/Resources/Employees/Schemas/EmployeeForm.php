@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Employees\Schemas;
 
 use App\Enums\EmploymentStatus;
 use App\Models\Employee;
+use App\Models\SalarySchedule;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
@@ -56,10 +57,12 @@ class EmployeeForm
                     ->columns(['default' => 1, 'sm' => 2, 'lg' => 4])
                     ->columnSpanFull()
                     ->schema([
-                        TextInput::make('employee_number')
-                            ->required()
-                            ->maxLength(30)
-                            ->unique(),
+                        // Was the employee number; job order and contract of service staff hold none (HR, 2026-12-01).
+                        TextInput::make('plantilla_item')
+                            ->label('Plantilla item')
+                            ->maxLength(50)
+                            ->unique()
+                            ->helperText('Blank for job order and contract of service.'),
                         Select::make('office_id')
                             ->label('Office')
                             ->relationship('office', 'name')
@@ -72,6 +75,14 @@ class EmployeeForm
                         TextInput::make('position')
                             ->helperText('As on the leave form, e.g. Nurse II.')
                             ->maxLength(100),
+                        // The monthly salary comes from the year's Salary Schedule by these two (HR, 2026-12-01).
+                        Select::make('salary_grade')
+                            ->label('Salary grade')
+                            ->options(array_combine(range(1, SalarySchedule::GRADES), array_map(fn (int $grade): string => "SG {$grade}", range(1, SalarySchedule::GRADES))))
+                            ->requiredWith('salary_step'),
+                        Select::make('salary_step')
+                            ->label('Step')
+                            ->options(array_combine(range(1, SalarySchedule::STEPS), array_map(fn (int $step): string => "Step {$step}", range(1, SalarySchedule::STEPS)))),
                     ]),
                 Section::make('Attendance')
                     ->contained(false)

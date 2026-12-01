@@ -110,7 +110,7 @@ class HabitualTardinessTest extends TestCase
 
     public function test_the_sheet_has_a_row_per_employee_listed(): void
     {
-        $ana = $this->staff(['last_name' => 'Abad', 'first_name' => 'Ana', 'employee_number' => '2019-0001']);
+        $ana = $this->staff(['last_name' => 'Abad', 'first_name' => 'Ana', 'plantilla_item' => '2019-0001']);
         $this->lates($ana, '2026-02', 10);
         $this->lates($ana, '2026-04', 12);
         $path = tempnam(sys_get_temp_dir(), 'habitual');

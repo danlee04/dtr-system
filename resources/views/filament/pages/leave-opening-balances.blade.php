@@ -64,7 +64,7 @@
                             <tr wire:key="opening-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
-                                    <span class="dtr-grid-sub">{{ $employee->employee_number }} · {{ $employee->office->name }}</span>
+                                    <span class="dtr-grid-sub">{{ $employee->itemAndOffice() }}</span>
                                     @if ($isLocked)
                                         {{-- Still typed in; Save asks, then posts the difference (HR, 2026-11-23). --}}
                                         <span class="dtr-grid-lock">

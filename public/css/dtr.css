@@ -1752,6 +1752,25 @@
         }
     }
 
+    /* The salary schedule: eight steps across fit a tablet, each box filling its column (2026-12-01). */
+    .dtr-grid.is-salary .dtr-grid-table .dtr-grid-name {
+        min-width: 4.5rem;
+    }
+
+    .dtr-grid.is-salary .dtr-grid-cell-end {
+        width: 100%;
+    }
+
+    .dtr-grid.is-salary .dtr-grid-table td {
+        padding-inline: 0.25rem;
+    }
+
+    .dtr-grid.is-salary .dtr-grid-input {
+        width: 100%;
+        min-width: 3.75rem;
+        padding-inline: 0.375rem;
+    }
+
     /* Fills its day's column, so a wide screen gives bigger boxes; never narrower than a code. */
     .dtr-grid-input.is-code {
         width: 100%;
@@ -2536,20 +2555,21 @@
      * An employee's own dashboard: their balances wide beside the quick actions,
      * then their latest DTR beside the leave waiting for approval.
      */
+    /* E, the last month's credits (2026-12-01), under the leave waiting for approval, the DTR beside both. */
     .dtr-dash.is-mine {
-        grid-template-areas: "top" "a" "b" "c" "d";
+        grid-template-areas: "top" "a" "b" "c" "d" "e";
     }
 
     @media (min-width: 48rem) {
         .dtr-dash.is-mine {
-            grid-template-areas: "top top" "a a" "c c" "b d";
+            grid-template-areas: "top top" "a a" "c c" "b d" "e e";
         }
     }
 
     @media (min-width: 80rem) {
         .dtr-dash.is-mine {
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            grid-template-areas: "top top top" "a a b" "c c d";
+            grid-template-areas: "top top top" "a a b" "c c d" "c c e";
         }
 
         /* The four balances across their card, as the employee page's five. */
@@ -2559,6 +2579,40 @@
     }
 
     /* An employee's quick actions fill their card, as the staff's do. */
+    /* The last month's credits: a small table, the days right-aligned so their decimals line up. */
+    .dtr-dash-credits {
+        width: 100%;
+        font-size: var(--text-sm);
+        border-collapse: collapse;
+    }
+
+    .dtr-dash-credits th,
+    .dtr-dash-credits td {
+        padding: calc(var(--spacing) * 2) 0;
+        border-bottom: 1px solid var(--dtr-line);
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dtr-dash-credits th:first-child {
+        text-align: start;
+    }
+
+    .dtr-dash-credits thead th {
+        font-weight: var(--font-weight-medium);
+        color: var(--gray-500);
+    }
+
+    .dtr-dash-credits tbody th {
+        font-weight: var(--font-weight-medium);
+        color: var(--gray-950);
+    }
+
+    .dtr-dash-credits td:last-child {
+        font-weight: var(--font-weight-semibold);
+        color: var(--gray-950);
+    }
+
     .dtr-dash-b .dtr-dash-actions.is-tiles {
         flex: 1;
         grid-auto-rows: minmax(5.5rem, 1fr);

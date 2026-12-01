@@ -151,6 +151,43 @@ final class LeaveLedger
     }
 
     /**
+     * The last month credited to the employee, as their dashboard shows it
+     * (HR, 2026-12-01): for VL and SL, the month's credit, what days without
+     * pay found later took from it, and the two together. Null before any.
+     *
+     * @return array{month: CarbonImmutable, rows: array<string, array{earned: string, corrections: string, total: string}>}|null
+     */
+    public function lastCredit(Employee $employee): ?array
+    {
+        $period = LeaveLedgerEntry::query()->whereBelongsTo($employee)->where('kind', LedgerKind::MonthlyCredit)->max('period');
+
+        if ($period === null) {
+            return null;
+        }
+
+        $entries = LeaveLedgerEntry::query()
+            ->whereBelongsTo($employee)
+            ->where('period', $period)
+            ->whereIn('kind', [LedgerKind::MonthlyCredit, LedgerKind::CreditCorrection])
+            ->get();
+        $rows = [];
+
+        foreach ([LeaveType::Vacation, LeaveType::Sick] as $type) {
+            $sum = fn (LedgerKind $kind): string => $entries
+                ->filter(fn (LeaveLedgerEntry $entry): bool => $entry->leave_type === $type && $entry->kind === $kind)
+                ->reduce(fn (string $total, LeaveLedgerEntry $entry): string => bcadd($total, $entry->days, 3), '0.000');
+
+            $rows[$type->value] = [
+                'earned' => $sum(LedgerKind::MonthlyCredit),
+                'corrections' => $sum(LedgerKind::CreditCorrection),
+                'total' => bcadd($sum(LedgerKind::MonthlyCredit), $sum(LedgerKind::CreditCorrection), 3),
+            ];
+        }
+
+        return ['month' => CarbonImmutable::createFromFormat('!Y-m', $period), 'rows' => $rows];
+    }
+
+    /**
      * Every tracked type's balance, VL first, "0.000" where the employee
      * has no rows. With $on, only rows posted on or before that date count.
      *

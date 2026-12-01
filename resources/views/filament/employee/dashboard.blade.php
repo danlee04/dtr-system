@@ -176,5 +176,44 @@
                 </ul>
             @endif
         </section>
+
+        {{-- E: what the last month credited earned them (HR, 2026-12-01). --}}
+        <section class="dtr-dash-card dtr-dash-e" aria-labelledby="dash-e">
+            <div class="dtr-dash-titled">
+                <span class="dtr-dash-title-icon" aria-hidden="true"><x-filament::icon :icon="Heroicon::PlusCircle" /></span>
+                <div>
+                    <h2 id="dash-e" class="dtr-dash-title">Leave credits</h2>
+                    <p class="dtr-dash-sub">{{ $credit === null ? 'Earned each month, on its last day' : 'Earned in '.$credit['month']->format('F Y') }}</p>
+                </div>
+            </div>
+
+            @if ($credit === null)
+                <p class="dtr-dash-muted">No month credited yet.</p>
+            @else
+                <table class="dtr-dash-credits">
+                    <thead>
+                        <tr>
+                            <th scope="col">Leave</th>
+                            <th scope="col">Earned</th>
+                            <th scope="col">Correction</th>
+                            <th scope="col">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (['VL' => 'Vacation', 'SL' => 'Sick'] as $code => $label)
+                            @php($row = $credit['rows'][$code])
+                            <tr>
+                                <th scope="row">{{ $label }}</th>
+                                <td>{{ $row['earned'] }}</td>
+                                {{-- What days without pay found after the month was credited took from it; a minus sign, not a hyphen. --}}
+                                <td>{{ bccomp($row['corrections'], '0', 3) === 0 ? '—' : str_replace('-', "\u{2212}", $row['corrections']) }}</td>
+                                <td>{{ $row['total'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <p class="dtr-dash-muted">1.250 a month for a whole month; each day without pay lowers it.</p>
+            @endif
+        </section>
     </div>
 @endif

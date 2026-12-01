@@ -17,7 +17,7 @@
             @endif
             <div>
                 @if ($upload->employee)
-                    <p class="dtr-record-line">{{ $upload->employee->employee_number }} · {{ $upload->employee->office?->name ?? 'No office' }}</p>
+                    <p class="dtr-record-line">{{ $upload->employee->itemAndOffice() }}</p>
                 @endif
                 @if ($schedule)
                     <p class="dtr-record-sub">{{ $schedule }}</p>

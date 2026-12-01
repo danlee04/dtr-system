@@ -20,7 +20,7 @@ class MyProfileTest extends TestCase
     private function employee(): Employee
     {
         $employee = Employee::factory()->for(Office::factory()->state(['name' => 'Nursing Service']))->create([
-            'employee_number' => '2019-0142',
+            'plantilla_item' => '2019-0142',
             'position' => 'Nurse II',
             'employment_status' => EmploymentStatus::Permanent,
             'date_hired' => '2019-03-04',
@@ -47,11 +47,11 @@ class MyProfileTest extends TestCase
         // Only the photo is the employee's to change; a position sent anyway is not saved.
         Livewire::test(ChangePassword::class)
             ->set('data.employee.position', 'Chief Nurse')
-            ->set('data.employee.employee_number', '0000')
+            ->set('data.employee.plantilla_item', '0000')
             ->call('save')
             ->assertHasNoFormErrors();
 
-        $this->assertSame(['Nurse II', '2019-0142'], [$employee->fresh()->position, $employee->fresh()->employee_number]);
+        $this->assertSame(['Nurse II', '2019-0142'], [$employee->fresh()->position, $employee->fresh()->plantilla_item]);
     }
 
     public function test_staff_without_an_employee_see_only_their_account(): void

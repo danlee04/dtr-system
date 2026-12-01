@@ -24,8 +24,9 @@ class EmployeesTable
     {
         return $table
             ->columns([
-                TextColumn::make('employee_number')
-                    ->label('Employee No.')
+                TextColumn::make('plantilla_item')
+                    ->label('Plantilla item')
+                    ->placeholder('—')
                     ->searchable()
                     ->sortable(),
                 TextColumn::make('last_name')

@@ -77,8 +77,16 @@ class EmployeeOverviewTest extends TestCase
             'October', '3 lates', '15 min late',
             'Vacation', '12.500', 'Sick', '0.000', 'Special privilege', '0.000', 'Wellness', '0.000',
             // The schedule left the cards for the Schedules tab (HR's reference, 2026-11-23).
-            'Job Details', $employee->employee_number, 'Mar 14, 2022 · 4 years 7 months',
+            'Job Details', $employee->plantilla_item, 'Mar 14, 2022 · 4 years 7 months',
         ]);
+    }
+
+    public function test_the_details_show_the_salary_grade_and_this_years_monthly_salary(): void
+    {
+        // SG 11 Step 2 is 31,820 on the 2026 schedule the migration loads (HR, 2026-12-01).
+        $employee = $this->settled(['salary_grade' => 11, 'salary_step' => 2]);
+
+        $this->page($employee)->assertSeeInOrder(['Salary Grade', 'SG 11 · Step 2', 'Monthly Salary', '31,820.00']);
     }
 
     public function test_staff_who_earn_no_leave_have_no_cards(): void
