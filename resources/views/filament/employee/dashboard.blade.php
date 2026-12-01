@@ -238,8 +238,8 @@
                     @foreach ($monetization['rows'] as $row)
                         <tr>
                             <th scope="row">
-                                {{ $row['kind'] === 'regular' ? 'Regular' : 'Special' }}
-                                <span class="dtr-dash-muted">{{ $row['kind'] === 'regular' ? 'VL' : '50% of VL + SL' }}</span>
+                                {{ ['regular' => 'Regular', 'special' => 'Special', 'terminal' => 'Terminal leave'][$row['kind']] }}
+                                <span class="dtr-dash-muted">{{ ['regular' => 'VL', 'special' => '50% of VL + SL', 'terminal' => 'All VL + SL'][$row['kind']] }}</span>
                             </th>
                             <td>{{ $row['eligible'] ? $row['days'] : '—' }}</td>
                             <td>
@@ -261,7 +261,7 @@
             @else
                 <p class="dtr-dash-muted">
                     Salary × days × 0.0481927, on your monthly salary of ₱{{ number_format((float) $monetization['salary'], 2) }}.
-                    Regular: from 15 days of VL, 5 kept, up to 30 a year. Special: for health, calamity, education or debts, with the agency head's approval.
+                    Regular: from 15 days of VL, 5 kept, up to 30 a year. Special: for health, calamity, education or debts, with the agency head's approval. Terminal leave: paid on retiring or leaving.
                 </p>
             @endif
         </section>

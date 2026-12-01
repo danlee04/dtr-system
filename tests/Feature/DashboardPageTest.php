@@ -109,7 +109,7 @@ class DashboardPageTest extends TestCase
 
         $this->actingAs($account)
             ->get('/')
-            ->assertSeeInOrder(['Leave monetization', 'Regular', '15.000', '23,002.38', 'Special', '30.000', '46,004.75', '31,820.00']);
+            ->assertSeeInOrder(['Leave monetization', 'Regular', '15.000', '23,002.38', 'Special', '30.000', '46,004.75', 'Terminal leave', '60.000', '92,009.50', '31,820.00']);
     }
 
     public function test_the_dashboard_shows_how_many_dtrs_are_final_and_the_offices_not_done(): void

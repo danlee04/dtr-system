@@ -508,7 +508,7 @@ Filament notifications:
   month credited, VL and SL rows, Earned · Correction (days without pay found after
   it was credited, with a minus sign) · Total in bold (`.dtr-dash-credits`); Your
   DTR spans both rows beside them; then Leave monetization across the bottom
-  (2026-12-01): the same small table, Regular (VL) and Special (50% of VL + SL),
+  (2026-12-01): the same small table, Regular (VL), Special (50% of VL + SL) and Terminal leave (all VL + SL),
   Days · Amount in pesos by HR's formula S × D × 0.0481927 (`Monetization`), "Needs 15
   VL" where regular is not open yet, and a note with their monthly salary, or "ask HR
   to set your salary grade" without one. A navy icon before each card title. Three

@@ -8,12 +8,13 @@ use App\Models\Employee;
  * What an employee's leave credits are worth in pesos, for their dashboard
  * (HR, 2026-12-01), by HR's formula S × D × CF: S their monthly salary (from
  * the year's Salary Schedule by their grade and step), D the days, CF the
- * constant factor 0.0481927. Two ways:
+ * constant factor 0.0481927, HR's Terminal Leave Benefit formula. Three ways:
  *
  * - Regular: VL alone, once the employee has 15 days, keeping 5, at most 30
  *   days a year.
  * - Special: half of VL and SL together, for health, calamity, education or
  *   debts, with the agency head's approval.
+ * - Terminal leave: all of VL and SL, paid on retiring or leaving.
  *
  * The rules come from CSC MC No. 41, s. 1998, Rule XVI, Secs. 22–23, as a
  * secondary source sums them up; HR has the final word on a request.
@@ -46,12 +47,14 @@ final class Monetization
         $regularEligible = bccomp($vl, self::REGULAR_MINIMUM, 3) >= 0;
         $regularDays = $regularEligible ? self::min(bcsub($vl, self::REGULAR_KEPT, 3), self::REGULAR_MAXIMUM) : null;
         $specialDays = bcdiv(bcadd($vl, $sl, 3), '2', 3);
+        $terminalDays = bcadd($vl, $sl, 3);
 
         return [
             'salary' => $salary,
             'rows' => [
                 ['kind' => 'regular', 'eligible' => $regularEligible, 'days' => $regularDays, 'amount' => self::amount($salary, $regularDays)],
                 ['kind' => 'special', 'eligible' => true, 'days' => $specialDays, 'amount' => self::amount($salary, $specialDays)],
+                ['kind' => 'terminal', 'eligible' => true, 'days' => $terminalDays, 'amount' => self::amount($salary, $terminalDays)],
             ],
         ];
     }

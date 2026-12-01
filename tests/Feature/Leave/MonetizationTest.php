@@ -22,6 +22,7 @@ class MonetizationTest extends TestCase
     public function test_regular_and_special_follow_hrs_formula(): void
     {
         // S × D × 0.0481927 (HR, 2026-12-01). Regular: VL less the 5 kept, at most 30. Special: half of VL and SL.
+        // Terminal leave: all of VL and SL, on retiring or leaving.
         $employee = Employee::factory()->create(['salary_grade' => 11, 'salary_step' => 2]);
 
         $result = Monetization::for($employee, ['VL' => '20.000', 'SL' => '40.000']);
@@ -30,6 +31,7 @@ class MonetizationTest extends TestCase
         $this->assertSame([
             ['regular', true, '15.000', '23002.38'],
             ['special', true, '30.000', '46004.75'],
+            ['terminal', true, '60.000', '92009.50'],
         ], array_map(fn (array $row): array => [$row['kind'], $row['eligible'], $row['days'], $row['amount']], $result['rows']));
     }
 
