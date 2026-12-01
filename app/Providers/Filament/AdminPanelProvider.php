@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Enums\NavigationGroup;
 use App\Filament\Pages\Auth\ChangePassword;
+use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Dashboard;
 use App\Services\WaitingForHr;
 use Carbon\CarbonImmutable;
@@ -64,7 +65,9 @@ class AdminPanelProvider extends PanelProvider
             ->breadcrumbs(false)
             // The app's stylesheet, public/css/dtr.css, and the sidebar's script.
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): View => view('filament.sidebar'))
-            ->login()
+            ->login(Login::class)
+            // The sign-in page's welcome panel, right of the form (HR's reference, 2026-12-01).
+            ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_END, fn (): View => view('filament.auth.login-aside'), scopes: Login::class)
             ->profile(ChangePassword::class, isSimple: false)
             ->colors([
                 'primary' => Color::Blue,

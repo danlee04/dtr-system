@@ -2,8 +2,8 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Filament\Pages\Auth\Login;
 use App\Models\User;
-use Filament\Auth\Pages\Login;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;

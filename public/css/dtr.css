@@ -2963,3 +2963,191 @@
     .dtr-dash .dtr-dash-gauge path {
         stroke-width: 18;
     }
+
+/* ==== The sign-in page (HR's reference, 2026-12-01) ====
+    One white card in the middle of the soft blue page (HR, 2026-12-01: a card, not the
+    whole screen): the form on the left, with the brand, "Sign in" and the fields at the
+    start, an icon inside each field (App\Filament\Pages\Auth\Login); from 1024px, the navy
+    welcome panel on the right, 12px in from the card's edges (filament.auth.login-aside):
+    the seal on a white disc, the welcome, and at its foot a card with a notch at its top
+    right. Under 1024px the panel is hidden and the card holds the form alone.
+    On the navy: white text, and white at 75% for the smaller lines, pass 4.5:1.
+*/
+
+    .fi-body:has(.dtr-login-aside) {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        min-height: 100dvh;
+        padding: calc(var(--spacing) * 4);
+    }
+
+    .fi-simple-layout:has(> .dtr-login-aside) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        width: 100%;
+        max-width: 28rem;
+        min-height: 0;
+        padding: calc(var(--spacing) * 3);
+        border-radius: 1.5rem;
+        background-color: var(--color-white);
+        box-shadow:
+            0 0 0 1px color-mix(in oklab, var(--gray-950) 4%, transparent),
+            0 24px 56px -28px color-mix(in oklab, var(--primary-800) 45%, transparent);
+    }
+
+    .fi-simple-layout:has(> .dtr-login-aside) .fi-simple-main {
+        max-width: none;
+        margin: 0;
+        padding: calc(var(--spacing) * 8) calc(var(--spacing) * 5);
+        background: transparent;
+        box-shadow: none;
+        border-radius: 0;
+    }
+
+    .fi-simple-layout:has(> .dtr-login-aside) .fi-simple-header {
+        align-items: flex-start;
+    }
+
+    .fi-simple-layout:has(> .dtr-login-aside) .fi-simple-header .fi-logo {
+        margin-bottom: calc(var(--spacing) * 6);
+    }
+
+    .fi-simple-layout:has(> .dtr-login-aside) .fi-simple-header-heading {
+        text-align: start;
+        font-size: var(--text-3xl);
+        line-height: var(--text-3xl--line-height);
+    }
+
+    .dtr-login-aside {
+        display: none;
+    }
+
+    @media (min-width: 64rem) {
+        .fi-simple-layout:has(> .dtr-login-aside) {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+            max-width: 60rem;
+        }
+
+        .fi-simple-layout:has(> .dtr-login-aside) .fi-simple-main {
+            padding: calc(var(--spacing) * 10) calc(var(--spacing) * 9);
+        }
+
+        .dtr-login-aside {
+            --dtr-login-card: color-mix(in oklab, var(--primary-700) 40%, var(--primary-900));
+            --dtr-login-notch: 6rem;
+            --dtr-login-round: 1.25rem;
+
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            min-height: 34rem;
+            padding: calc(var(--spacing) * 9);
+            border-radius: 1.25rem;
+            overflow: hidden;
+            color: var(--color-white);
+            background:
+                linear-gradient(315deg, transparent 0 21%, color-mix(in oklab, var(--color-white) 9%, transparent) 21% 22.4%, transparent 22.4% 25.5%, color-mix(in oklab, var(--color-white) 5%, transparent) 25.5% 26.1%, transparent 26.1%),
+                radial-gradient(70% 55% at 90% 0%, color-mix(in oklab, var(--primary-500) 35%, transparent), transparent 70%),
+                var(--dtr-sidebar);
+        }
+
+        .dtr-login-aside-mark {
+            display: grid;
+            place-items: center;
+            width: calc(var(--spacing) * 28);
+            height: calc(var(--spacing) * 28);
+            border-radius: 9999px;
+            background-color: var(--color-white);
+            box-shadow:
+                0 0 0 8px color-mix(in oklab, var(--color-white) 8%, transparent),
+                0 0 0 18px color-mix(in oklab, var(--color-white) 4%, transparent),
+                0 20px 40px -16px color-mix(in oklab, var(--gray-950) 60%, transparent);
+        }
+
+        .dtr-login-aside-mark img {
+            width: 92px;
+            height: 92px;
+            border-radius: 9999px;
+        }
+
+        .dtr-login-aside-copy {
+            max-width: 26rem;
+            margin-top: calc(var(--spacing) * 10);
+        }
+
+        .dtr-login-aside-kicker {
+            font-size: var(--text-sm);
+            line-height: var(--text-sm--line-height);
+            font-weight: var(--font-weight-medium);
+            color: color-mix(in oklab, var(--color-white) 75%, transparent);
+        }
+
+        .dtr-login-aside-heading {
+            margin-top: calc(var(--spacing) * 2);
+            font-size: var(--text-2xl);
+            line-height: var(--text-2xl--line-height);
+            font-weight: var(--font-weight-bold);
+            letter-spacing: -0.01em;
+        }
+
+        .dtr-login-aside-text {
+            margin-top: calc(var(--spacing) * 2);
+            font-size: var(--text-sm);
+            line-height: var(--text-sm--line-height);
+            color: color-mix(in oklab, var(--color-white) 75%, transparent);
+            text-wrap: pretty;
+        }
+
+        /*
+            The card with a notch at its top right, as on HR's reference: a body under a tab,
+            drawn behind the words, and a curve where the tab steps down to the body (the
+            card's own background). The colours are solid, so where the two overlap shows no seam.
+        */
+        .dtr-login-aside-card {
+            position: relative;
+            isolation: isolate;
+            max-width: 26rem;
+            margin-top: auto;
+            padding: calc(var(--spacing) * 6);
+            background: radial-gradient(circle at 100% 0, transparent var(--dtr-login-round), var(--dtr-login-card) calc(var(--dtr-login-round) + 0.5px)) no-repeat right calc(var(--dtr-login-notch) - var(--dtr-login-round)) top calc(2.5rem - var(--dtr-login-round)) / var(--dtr-login-round) var(--dtr-login-round);
+        }
+
+        .dtr-login-aside-card::before,
+        .dtr-login-aside-card::after {
+            content: '';
+            position: absolute;
+            z-index: -1;
+            background-color: var(--dtr-login-card);
+        }
+
+        .dtr-login-aside-card::before {
+            inset: 2.5rem 0 0 0;
+            border-radius: var(--dtr-login-round);
+        }
+
+        .dtr-login-aside-card::after {
+            top: 0;
+            left: 0;
+            right: var(--dtr-login-notch);
+            height: calc(2.5rem + var(--dtr-login-round));
+            border-radius: var(--dtr-login-round) var(--dtr-login-round) 0 0;
+        }
+
+        .dtr-login-aside-card-heading {
+            max-width: calc(100% - var(--dtr-login-notch) + var(--spacing) * 4);
+            font-size: var(--text-lg);
+            line-height: var(--text-lg--line-height);
+            font-weight: var(--font-weight-semibold);
+        }
+
+        .dtr-login-aside-card-text {
+            margin-top: calc(var(--spacing) * 3);
+            max-width: 20rem;
+            font-size: var(--text-sm);
+            line-height: var(--text-sm--line-height);
+            color: color-mix(in oklab, var(--color-white) 80%, transparent);
+            text-wrap: pretty;
+        }
+    }

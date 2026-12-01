@@ -139,6 +139,18 @@ decoration.
 - **Frame (desktop, 1024px and up).**
   - **Browser tab** (HR, 2026-12-01): "DTR System" alone, not the page's title before it,
     with DTRC's seal (`public/images/trc-caraga-logo.png`) as its icon.
+  - **Sign-in page** (HR's reference, 2026-12-01; `App\Filament\Pages\Auth\Login`,
+    `filament.auth.login-aside`): one white card in the middle of the soft blue page
+    (HR: a card, not the whole screen), 24px corners, 12px inside, at most 60rem wide.
+    On its left, the brand, "Sign in" (30px bold) and the fields at the start, each with
+    its icon inside at the front (envelope, lock), Remember me, and the blue Sign in
+    button. From 1024px, a navy panel on its right (the sidebar's gradient, two pale
+    diagonal streaks, 20px corners, at least 34rem tall): the seal 92px on a white disc
+    with two faint rings, "DTRC Caraga", "Welcome to DTR System" (24px bold) and one line
+    in white at 75%, and at its foot a lighter card with a notch at its top right ("Your
+    DTR and leave, in one place"). Under 1024px the panel is hidden and the card, 28rem
+    wide, holds the form alone. No sign up, other accounts or password reset: the app
+    has none.
   - **Sidebar:** 16rem wide, down the screen's whole left edge in a navy gradient
     (HR's reference, 2026-11-23; a white card set 8px in before), with white words
     and solid icons, headings in 14px, and a bright blue gradient pill
