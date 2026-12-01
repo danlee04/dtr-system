@@ -182,36 +182,73 @@ final class DtrDeduction
      */
     public function withoutPay(DtrUpload $upload): string
     {
-        if (! $upload->isFinal()) {
-            return '0.000';
+        return $this->withoutPayMany(new Collection([$upload]))[$upload->id];
+    }
+
+    /**
+     * withoutPay() for many DTRs at once, as the month's summary needs it,
+     * read in four queries however many there are.
+     *
+     * @param  Collection<int, DtrUpload>  $uploads
+     * @return array<int, string> upload id → days
+     */
+    public function withoutPayMany(Collection $uploads): array
+    {
+        $result = $uploads->mapWithKeys(fn (DtrUpload $upload): array => [$upload->id => '0.000'])->all();
+        $finals = $uploads->filter(fn (DtrUpload $upload): bool => $upload->isFinal())->keyBy('id');
+
+        if ($finals->isEmpty()) {
+            return $result;
         }
 
-        $lastReopen = $upload->ledgerEntries()->where('kind', LedgerKind::DtrReopened)->max('id') ?? 0;
-        $rows = $upload->ledgerEntries()
+        $lastReopens = LeaveLedgerEntry::query()
+            ->whereIn('dtr_upload_id', $finals->keys())
+            ->where('kind', LedgerKind::DtrReopened)
+            ->selectRaw('dtr_upload_id, max(id) as last_id')
+            ->groupBy('dtr_upload_id')
+            ->pluck('last_id', 'dtr_upload_id');
+        $rows = LeaveLedgerEntry::query()
+            ->whereIn('dtr_upload_id', $finals->keys())
             ->where('kind', LedgerKind::DtrDeduction)
             ->where('leave_type', LeaveType::Vacation)
-            ->where('id', '>', $lastReopen)
-            ->get(['id', 'days']);
+            ->toBase()
+            ->get(['id', 'dtr_upload_id', 'days'])
+            ->filter(fn (object $row): bool => $row->id > ($lastReopens[$row->dtr_upload_id] ?? 0))
+            ->groupBy('dtr_upload_id');
 
         if ($rows->isEmpty()) {
-            return '0.000';
+            return $result;
         }
 
-        // A later month's DTR is left out of the VL it found, or reopening this one after that month's Final would count those days twice.
-        $laterDtrs = DtrUpload::query()
-            ->where('employee_id', $upload->employee_id)
-            ->whereDate('period_start', '>', $upload->period_start->toDateString())
-            ->pluck('id');
-        $before = number_format((float) LeaveLedgerEntry::query()
-            ->where('employee_id', $upload->employee_id)
+        $employeeIds = $finals->only($rows->keys()->all())->pluck('employee_id')->unique()->values();
+        $vacation = LeaveLedgerEntry::query()
+            ->whereIn('employee_id', $employeeIds)
             ->where('leave_type', LeaveType::Vacation)
-            ->where('id', '<', $rows->min('id'))
-            ->where(fn ($query) => $query->whereNull('dtr_upload_id')->orWhereNotIn('dtr_upload_id', $laterDtrs))
-            ->sum('days'), 3, '.', '');
-        $after = bcadd($before, number_format((float) $rows->sum('days'), 3, '.', ''), 3);
+            ->toBase()
+            ->get(['id', 'employee_id', 'dtr_upload_id', 'days'])
+            ->groupBy('employee_id');
+        $dtrs = DtrUpload::query()
+            ->whereIn('employee_id', $employeeIds)
+            ->get(['id', 'employee_id', 'period_start'])
+            ->groupBy('employee_id');
         $owed = fn (string $balance): string => bccomp($balance, '0', 3) < 0 ? bcsub('0', $balance, 3) : '0.000';
+        $sum = fn (Collection $entries, string $from): string => $entries->reduce(fn (string $total, object $entry): string => bcadd($total, (string) $entry->days, 3), $from);
 
-        return bcsub($owed($after), $owed($before), 3);
+        foreach ($rows as $uploadId => $own) {
+            $upload = $finals[$uploadId];
+            $first = $own->min('id');
+
+            // A later month's DTR is left out of the VL it found, or reopening this one after that month's Final would count those days twice.
+            $laterDtrs = $dtrs[$upload->employee_id]
+                ->filter(fn (DtrUpload $other): bool => $other->period_start->toDateString() > $upload->period_start->toDateString())
+                ->modelKeys();
+            $before = $sum($vacation[$upload->employee_id]->filter(fn (object $entry): bool => $entry->id < $first
+                && ($entry->dtr_upload_id === null || ! in_array((int) $entry->dtr_upload_id, $laterDtrs, true))), '0.000');
+
+            $result[$uploadId] = bcsub($owed($sum($own, $before)), $owed($before), 3);
+        }
+
+        return $result;
     }
 
     /** The days off VL for late and undertime alone: the month's CSC days less the absent days' part, so the two add up to the total shown. */

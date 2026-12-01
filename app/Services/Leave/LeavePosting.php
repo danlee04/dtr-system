@@ -79,14 +79,17 @@ final class LeavePosting
      */
     public function post(CarbonImmutable $start, CarbonImmutable $today): int
     {
-        $employees = $this->employees();
+        // Read only when something is due: screens call this on every visit.
+        $employees = null;
         $posted = 0;
 
         for ($month = $this->firstUnpostedMonth($start); $month->endOfMonth()->startOfDay()->lessThanOrEqualTo($today); $month = $month->addMonth()) {
+            $employees ??= $this->employees();
             $posted += DB::transaction(fn (): int => $this->postMonthlyCredits($employees, $month));
         }
 
         for ($year = $this->firstOpenYear($start); CarbonImmutable::create($year + 1, 1, 1)->lessThanOrEqualTo($today); $year++) {
+            $employees ??= $this->employees();
             $posted += DB::transaction(fn (): int => $this->postYearEnd($employees, $year) + $this->postYearlyGrant($employees, $year + 1));
         }
 
@@ -401,7 +404,6 @@ final class LeavePosting
     private function creditDaysWithoutPay(CarbonImmutable $month, ?int $employeeId = null): array
     {
         $totals = $this->daysWithoutPayIn($month, $employeeId);
-        $deduction = app(DtrDeduction::class);
 
         $finals = DtrUpload::query()
             ->whereNotNull('finalized_at')
@@ -410,8 +412,10 @@ final class LeavePosting
             ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
             ->get();
 
+        $withoutPay = app(DtrDeduction::class)->withoutPayMany($finals);
+
         foreach ($finals as $upload) {
-            $days = $deduction->withoutPay($upload);
+            $days = $withoutPay[$upload->id];
 
             if (bccomp($days, '0', 3) > 0) {
                 $totals[$upload->employee_id] = bcadd($totals[$upload->employee_id] ?? '0', $days, 3);

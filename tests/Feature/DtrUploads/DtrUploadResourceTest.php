@@ -24,6 +24,7 @@ use Carbon\CarbonPeriod;
 use Filament\Actions\Testing\TestAction;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\Fixtures\DtrPdf;
@@ -190,6 +191,35 @@ class DtrUploadResourceTest extends TestCase
 
         Livewire::test(ListDtrUploads::class)
             ->assertCanSeeTableRecords([$abao, $cruz, $santos], inOrder: true);
+    }
+
+    public function test_the_lists_queries_do_not_grow_with_its_rows(): void
+    {
+        // The page's DTRs are computed together, one query per kind of input, not each on its own (2026-12-01).
+        $this->actingAs(User::factory()->create());
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            Livewire::test(ListDtrUploads::class);
+
+            return count(DB::getQueryLog());
+        };
+        $staff = function (): void {
+            $employee = Employee::factory()->create();
+            ScheduleAssignment::factory()->for($employee)->for(Schedule::factory())->create(['effective_from' => '2026-09-01']);
+            DtrUpload::factory()->for($employee)->create()
+                ->days()->create(['date' => '2026-10-01', 'am_arrival' => '08:10', 'am_departure' => '12:00', 'pm_arrival' => '13:00', 'pm_departure' => '17:00']);
+        };
+
+        $staff();
+        $staff();
+        $two = $queries();
+
+        foreach (range(1, 4) as $more) {
+            $staff();
+        }
+
+        $this->assertSame($two, $queries());
     }
 
     public function test_the_list_opens_on_the_latest_month_and_shows_another_when_chosen(): void

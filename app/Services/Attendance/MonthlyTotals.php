@@ -59,11 +59,12 @@ final class MonthlyTotals
 
         $uploads = $this->uploads($employees->modelKeys(), $month);
         $leaveWithoutPay = app(LeavePosting::class)->daysWithoutPayIn($month);
+        $dtrWithoutPay = app(DtrDeduction::class)->withoutPayMany($uploads->flatten(1));
 
-        return $employees->map(function (Employee $employee) use ($uploads, $month, $leaveWithoutPay): array {
+        return $employees->map(function (Employee $employee) use ($uploads, $month, $leaveWithoutPay, $dtrWithoutPay): array {
             // For payroll: what each DTR's Final took below zero, and the leave filed without pay (HR, 2026-11-20).
             $fromDtr = ($uploads->get($employee->id) ?? collect())
-                ->reduce(fn (string $sum, DtrUpload $upload): string => bcadd($sum, app(DtrDeduction::class)->withoutPay($upload), 3), '0.000');
+                ->reduce(fn (string $sum, DtrUpload $upload): string => bcadd($sum, $dtrWithoutPay[$upload->id], 3), '0.000');
             $fromLeave = bcadd($leaveWithoutPay[$employee->id] ?? '0', '0', 3);
             $withoutPay = ['dtr' => $fromDtr, 'leave' => $fromLeave, 'total' => bcadd($fromDtr, $fromLeave, 3)];
 

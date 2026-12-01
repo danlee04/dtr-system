@@ -85,7 +85,8 @@ class LeaveBalancesPageTest extends TestCase
         $this->row($ana, LeaveType::Vacation, '-1.000', LedgerKind::Application, '2026-10-19', application: $leave);
         $this->row($ana, LeaveType::Vacation, '1.000', LedgerKind::Cancellation, '2026-11-05', application: $leave);
 
-        Livewire::test(LeaveBalances::class)->assertSee('5.000')->assertDontSee("\u{2212}");
+        // 5.000 and October's credit, which opening the page posts (2026-12-01).
+        Livewire::test(LeaveBalances::class)->assertSee('6.250')->assertDontSee("\u{2212}");
     }
 
     public function test_employees_cannot_open_the_balances(): void

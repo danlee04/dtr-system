@@ -7,6 +7,7 @@ use App\Models\Employee;
 use App\Models\Schedule;
 use App\Services\Attendance\ComputedDtr;
 use App\Services\EmployeeOverview;
+use App\Services\Leave\LeavePosting;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\DeleteAction;
@@ -29,6 +30,14 @@ use Livewire\Attributes\Computed;
 class ViewEmployee extends ViewRecord
 {
     protected static string $resource = EmployeeResource::class;
+
+    /** A month's credit is due on its last day, even when the PC was off then. */
+    public function mount(int|string $record): void
+    {
+        app(LeavePosting::class)->catchUp();
+
+        parent::mount($record);
+    }
 
     public function getTitle(): string
     {

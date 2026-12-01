@@ -63,6 +63,8 @@ class LeaveBalances extends Page
 
     public function mount(): void
     {
+        // A month's credit is due on its last day, even when the PC was off then.
+        app(LeavePosting::class)->catchUp();
         $this->month = $this->defaultMonth();
     }
 

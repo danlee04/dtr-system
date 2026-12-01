@@ -4,11 +4,17 @@ namespace Tests\Feature\Leave;
 
 use App\Enums\EmploymentStatus;
 use App\Enums\LedgerKind;
+use App\Filament\Employee\Pages\History;
+use App\Filament\Employee\Pages\LeaveTypes;
+use App\Filament\Pages\LeaveBalances;
+use App\Filament\Resources\Employees\EmployeeResource;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
+use App\Models\User;
 use App\Services\Leave\LeavePosting;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Spatie\Activitylog\Models\Activity;
 use Tests\TestCase;
 
@@ -36,6 +42,31 @@ class LeavePostingTest extends TestCase
         $this->assertSame(2, $this->runPosting('2026-11-30'));
         $this->assertSame(['2026-11-30 SL 1.250', '2026-11-30 VL 1.250'], $this->credits($employee));
         $this->assertSame('2026-11', $employee->leaveLedgerEntries()->first()->period);
+    }
+
+    public function test_opening_a_screen_with_balances_posts_what_is_due(): void
+    {
+        // A PC left off over the month's last day credits the month as soon as a screen with balances opens (2026-12-01).
+        config(['leave.start_date' => '2026-11-01']);
+        $this->travelTo('2026-12-01 08:00');
+        $account = User::factory()->employee()->create();
+        $hr = User::factory()->create();
+        $screens = [
+            [$hr, '/'],
+            [$hr, LeaveBalances::getUrl()],
+            [$hr, EmployeeResource::getUrl('view', ['record' => $account->employee])],
+            [$account, '/'],
+            [$account, History::getUrl()],
+            [$account, LeaveTypes::getUrl()],
+        ];
+
+        foreach ($screens as [$user, $url]) {
+            DB::table('leave_ledger_entries')->delete();
+
+            $this->actingAs($user)->get($url)->assertOk();
+
+            $this->assertTrue(LeaveLedgerEntry::query()->where('kind', LedgerKind::MonthlyCredit)->where('period', '2026-11')->exists(), $url);
+        }
     }
 
     public function test_nothing_is_due_before_the_months_last_day(): void

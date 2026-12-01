@@ -5,6 +5,7 @@ namespace App\Filament\Employee\Pages;
 use App\Enums\LeaveType;
 use App\Enums\NavigationGroup;
 use App\Services\Leave\LeaveLedger;
+use App\Services\Leave\LeavePosting;
 use BackedEnum;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
@@ -35,6 +36,12 @@ class History extends Page implements HasTable
     public static function canAccess(): bool
     {
         return auth()->user()?->hasCurrentEmployee() ?? false;
+    }
+
+    /** A month's credit is due on its last day, even when the PC was off then. */
+    public function mount(): void
+    {
+        app(LeavePosting::class)->catchUp();
     }
 
     public function table(Table $table): Table

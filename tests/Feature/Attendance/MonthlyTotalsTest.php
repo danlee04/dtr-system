@@ -88,6 +88,34 @@ class MonthlyTotalsTest extends TestCase
         $this->assertSame($two, $queries());
     }
 
+    public function test_the_months_queries_do_not_grow_with_its_final_dtrs(): void
+    {
+        // The days without pay of every final DTR are read at once, not four queries each (2026-12-01).
+        config(['leave.start_date' => '2026-10-01']);
+        $hr = User::factory()->create();
+        $queries = function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            app(MonthlyTotals::class)->rows(null, CarbonImmutable::parse('2026-10-01'));
+
+            return count(DB::getQueryLog());
+        };
+        $final = function () use ($hr): void {
+            $this->upload($this->staff(), '2026-10-01', '2026-10-31', '08:30');
+            app(DtrDeduction::class)->finalize(DtrUpload::query()->latest('id')->first(), $hr);
+        };
+
+        $final();
+        $final();
+        $two = $queries();
+
+        foreach (range(1, 4) as $more) {
+            $final();
+        }
+
+        $this->assertSame($two, $queries());
+    }
+
     /** @return array<int, array{employee: Employee, dtr: ComputedDtr|null, notes: list<string>}> employee id → row */
     private function october(): array
     {
