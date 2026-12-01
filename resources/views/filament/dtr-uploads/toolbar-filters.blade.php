@@ -1,5 +1,6 @@
 @php
     use App\Filament\Resources\DtrUploads\Tables\DtrUploadsTable;
+    use App\Services\MonthOptions;
 @endphp
 {{--
     The DTR list's filters in its toolbar, at the right of the search, with no dropdown
@@ -12,7 +13,8 @@
         <x-filament::input.wrapper>
             <x-filament::input.select wire:model.live="tableFilters.month.value">
                 <option value="">All months</option>
-                @foreach (DtrUploadsTable::months() as $value => $label)
+                {{-- Every month of the year, and any earlier month with a DTR (HR, 2026-12-01). --}}
+                @foreach (MonthOptions::options(array_keys(DtrUploadsTable::months())) as $value => $label)
                     <option value="{{ $value }}">{{ $label }}</option>
                 @endforeach
             </x-filament::input.select>

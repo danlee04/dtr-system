@@ -587,8 +587,9 @@
     }
 
     /*
-     * An employee's page, after HR's reference (2026-11-23): one white panel under the
-     * breadcrumbs with a soft blue wash at its top right; a large round photo (or the
+     * An employee's page, after HR's reference (2026-11-23): one white panel, 16px under
+     * the topbar as every page's title is (no breadcrumbs since 2026-12-01), with a soft blue
+     * wash at its top right; a large round photo (or the
      * initials) with a pencil for Edit, the name, chips, and the tabs beside it; then
      * the cards and the sections. Below 768px the photo shrinks back beside the name.
      */
@@ -607,48 +608,27 @@
     }
 
     /*
-        16px above the breadcrumbs, as on every page; the breadcrumbs at the page's edge, not the panel's.
+        The panel 16px down, as every page's title; its 24px (16px on a phone) inside before the name.
         No isolation here: it trapped the tabs' modals (Assign schedule, Edit, Add adjustment) under the
         sidebar and topbar (2026-11-26). The panel behind (::before, z-index -1) needs no ancestor with a
         background between it and the page, which none has.
     */
     .fi-resource-employees.fi-resource-view-record-page > .fi-page-header-main-ctn {
         position: relative;
-        padding: calc(var(--spacing) * 4) var(--dtr-emp-pad) var(--dtr-emp-pad);
+        padding: calc(var(--spacing) * 4 + var(--dtr-emp-pad)) var(--dtr-emp-pad) var(--dtr-emp-pad);
     }
 
-    .fi-resource-employees.fi-resource-view-record-page .fi-breadcrumbs {
-        margin-inline-start: calc(var(--dtr-emp-pad) * -1);
-    }
-
-    /* The panel starts under the breadcrumbs: their line, then 16px. */
     .fi-resource-employees.fi-resource-view-record-page > .fi-page-header-main-ctn::before {
         content: "";
         position: absolute;
         z-index: -1;
-        inset: calc(var(--spacing) * 4 + 1.25rem + var(--spacing) * 4) 0 0;
+        inset: calc(var(--spacing) * 4) 0 0;
         border-radius: 1rem;
         background:
             radial-gradient(45% 60% at 100% 0%, color-mix(in oklab, var(--primary-200) 75%, transparent), transparent 75%),
             radial-gradient(35% 45% at 72% 0%, color-mix(in oklab, var(--primary-100) 80%, transparent), transparent 75%),
             var(--color-white);
         box-shadow: var(--shadow-sm), 0 0 0 1px color-mix(in oklab, var(--gray-950) 5%, transparent);
-    }
-
-    /* A phone shows no breadcrumbs: the panel starts at the top, 16px above the name. */
-    @media (max-width: 39.99rem) {
-        .fi-resource-employees.fi-resource-view-record-page > .fi-page-header-main-ctn {
-            padding-top: var(--dtr-emp-pad);
-        }
-
-        .fi-resource-employees.fi-resource-view-record-page > .fi-page-header-main-ctn::before {
-            inset: 0;
-        }
-    }
-
-    /* The breadcrumbs above the panel, then the panel's 24px before the name. */
-    .fi-resource-employees.fi-resource-view-record-page .fi-breadcrumbs {
-        margin-bottom: calc(var(--spacing) * 4 + var(--dtr-emp-pad));
     }
 
     .dtr-person {
@@ -716,7 +696,7 @@
 
         .fi-resource-employees.fi-resource-view-record-page .dtr-person-photo {
             position: absolute;
-            top: calc(var(--spacing) * 4 + 1.25rem + var(--spacing) * 4 + var(--dtr-emp-pad));
+            top: calc(var(--spacing) * 4 + var(--dtr-emp-pad));
             inset-inline-start: var(--dtr-emp-pad);
         }
 
@@ -746,7 +726,7 @@
         .fi-resource-employees.fi-resource-view-record-page .fi-header-actions-ctn {
             flex: none;
             align-self: flex-start;
-            margin-top: calc(1.25rem + var(--spacing) * 4 + var(--dtr-emp-pad));
+            margin-top: 0;
         }
     }
 
@@ -1893,9 +1873,30 @@
         outline-offset: -1px;
     }
 
-    /* The roster's search, first among its pickers, wide enough for a name. */
+    /* A grid page's search (filament.grid-search): at the left above the grid, as a table's toolbar has it (HR, 2026-12-01). */
+    .dtr-grid-toolbar {
+        display: flex;
+        align-items: center;
+        margin-bottom: calc(var(--spacing) * 3);
+    }
+
     .dtr-grid-search {
-        inline-size: 14rem;
+        inline-size: 16rem;
+        max-inline-size: 100%;
+    }
+
+    /* The search and a page's own filter in one row, the search at the left, the filter at the right. */
+    .dtr-grid-toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(var(--spacing) * 3);
+        margin-bottom: calc(var(--spacing) * 3);
+    }
+
+    .dtr-grid-toolbar-row > .dtr-grid-toolbar {
+        margin-bottom: 0;
     }
 
     /* The roster's heading keeps its width; its three pickers go under it when they do not fit beside it. */

@@ -29,6 +29,8 @@
             </div>
         </x-slot>
 
+        @include('filament.grid-search')
+
         @if ($employees->total() > 0)
             <p class="dtr-grid-count">{{ $employees->total() }} {{ str('employee')->plural($employees->total()) }} who earn leave credits</p>
 
@@ -79,7 +81,8 @@
             </p>
         @else
             <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedScale"
-                heading="No one to show" description="No staff who earn leave credits in this office." />
+                :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one to show'"
+                :description="filled(trim($search)) ? 'Try part of the last name, or the plantilla item.' : 'No staff who earn leave credits in this office.'" />
         @endif
     </x-filament::section>
 </x-filament-panels::page>

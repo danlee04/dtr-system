@@ -32,6 +32,8 @@
             </ul>
         @endif
 
+        @include('filament.grid-search')
+
         @if ($employees->total() > 0)
             <p class="dtr-grid-count">
                 {{ $employees->total() }} {{ str('employee')->plural($employees->total()) }} who earn leave credits · {{ $entered }} with balances typed in
@@ -125,8 +127,12 @@
             <x-filament::empty-state
                 :contained="false"
                 :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup"
-                heading="No one to enter"
-                :description="filled($officeId) ? 'This office has no active employees who earn leave credits.' : 'No active employee earns leave credits yet.'"
+                :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one to enter'"
+                :description="match (true) {
+                    filled(trim($search)) => 'Try part of the last name, or the plantilla item.',
+                    filled($officeId) => 'This office has no active employees who earn leave credits.',
+                    default => 'No active employee earns leave credits yet.',
+                }"
             />
         @endif
     </x-filament::section>

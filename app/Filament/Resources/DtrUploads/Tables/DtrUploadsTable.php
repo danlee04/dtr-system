@@ -9,6 +9,7 @@ use App\Filament\Resources\DtrUploads\Schemas\DtrUploadInfolist;
 use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Services\Attendance\DtrImporter;
+use App\Services\MonthOptions;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -101,7 +102,7 @@ class DtrUploadsTable
             ->filters([
                 // The month being worked on, the latest uploaded, so it does not sink under older months.
                 SelectFilter::make('month')
-                    ->options(fn (): array => self::months())
+                    ->options(fn (): array => MonthOptions::options(array_keys(self::months())))
                     ->default(fn (): ?string => array_key_first(self::months()))
                     // The value comes from the browser: anything but "2026-10" filters nothing.
                     ->query(fn (Builder $query, array $data): Builder => preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', (string) ($data['value'] ?? '')) !== 1

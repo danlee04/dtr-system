@@ -10,6 +10,7 @@ use App\Models\LeaveApplication;
 use App\Services\DashboardFigures;
 use App\Services\Leave\LeaveLedger;
 use App\Services\Leave\LeavePosting;
+use App\Services\MonthOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -71,11 +72,7 @@ class Dashboard extends BaseDashboard
         return [
             'lastMonth' => $lastMonth,
             // For the month select: every month of this year (HR, 2026-11-24), and any earlier month with a DTR, newest first.
-            'months' => collect(range(1, 12))
-                ->mapWithKeys(fn (int $number): array => [$today->setDate($today->year, $number, 1)->format('Y-m') => $today->setDate($today->year, $number, 1)->format('F Y')])
-                ->merge(DtrUploadsTable::months())
-                ->sortKeysDesc()
-                ->all(),
+            'months' => MonthOptions::options(array_keys(DtrUploadsTable::months())),
             'month' => $month,
             // Closing the month: the DTRs HR has marked final, and the offices not done (HR, 2026-11-20).
             'finalCount' => array_sum($finals),

@@ -63,6 +63,8 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('16rem')
             // Every page uses the screen's full width instead of a centred 80rem column.
             ->maxContentWidth(Width::Full)
+            // No breadcrumbs on any page, as the pages without them (HR, 2026-12-01): every page starts with its title.
+            ->breadcrumbs(false)
             // The app's stylesheet, public/css/dtr.css, and the sidebar's script.
             ->renderHook(PanelsRenderHook::STYLES_AFTER, fn (): View => view('filament.sidebar'))
             ->login()

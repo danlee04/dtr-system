@@ -41,6 +41,8 @@
             </ul>
         @endif
 
+        @include('filament.grid-search')
+
         @if ($rows !== [])
             <p class="dtr-grid-count">
                 {{ count($rows) }} {{ str('employee')->plural(count($rows)) }} late 10 or more times in a month · {{ $habitualCount }} habitual
@@ -96,8 +98,8 @@
             <x-filament::empty-state
                 :contained="false"
                 :icon="Heroicon::OutlinedCheckCircle"
-                heading="No one late 10 or more times"
-                :description="'No one was late ten or more times in a month in '.$label.', from the DTRs uploaded.'"
+                :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one late 10 or more times'"
+                :description="filled(trim($search)) ? 'Try part of the last name, or the plantilla item.' : 'No one was late ten or more times in a month in '.$label.', from the DTRs uploaded.'"
             />
         @endif
     </x-filament::section>

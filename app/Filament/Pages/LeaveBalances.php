@@ -4,11 +4,13 @@ namespace App\Filament\Pages;
 
 use App\Enums\EmploymentStatus;
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
 use App\Models\Office;
 use App\Services\Leave\LeaveLedger;
 use App\Services\Leave\LeavePosting;
+use App\Services\MonthOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonPeriod;
@@ -16,6 +18,7 @@ use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\WithPagination;
 use UnitEnum;
 
@@ -26,6 +29,7 @@ use UnitEnum;
  */
 class LeaveBalances extends Page
 {
+    use SearchesEmployees;
     use WithPagination;
 
     /** Rows a page can hold, for the pagination's select. */
@@ -87,8 +91,8 @@ class LeaveBalances extends Page
     }
 
     /**
-     * The months from the leave start to this one, newest first; this month
-     * alone while no start is set.
+     * Every month of this year and each month from the leave start, newest
+     * first (HR, 2026-12-01: complete months, a dropdown).
      *
      * @return array<string, string> "Y-m" → "October 2026"
      */
@@ -96,10 +100,8 @@ class LeaveBalances extends Page
     {
         $start = LeavePosting::configuredStart() ?? CarbonImmutable::today()->startOfMonth();
 
-        return collect(CarbonPeriod::create($start->startOfMonth(), '1 month', CarbonImmutable::today()->startOfMonth()))
-            ->mapWithKeys(fn ($month): array => [$month->format('Y-m') => $month->format('F Y')])
-            ->sortKeysDesc()
-            ->all();
+        return MonthOptions::options(collect(CarbonPeriod::create($start->startOfMonth(), '1 month', CarbonImmutable::today()->startOfMonth()))
+            ->map(fn ($month): string => $month->format('Y-m')));
     }
 
     /** @return array<string, mixed> */
@@ -119,7 +121,11 @@ class LeaveBalances extends Page
             ->with('office')
             ->orderBy('last_name')
             ->orderBy('first_name')
-            ->paginate($perPage);
+            ->get()
+            ->filter(fn (Employee $employee): bool => $this->matchesSearch($employee))
+            ->values();
+        $page = $this->getPage();
+        $employees = new LengthAwarePaginator($employees->forPage($page, $perPage)->values(), $employees->count(), $perPage, $page);
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),

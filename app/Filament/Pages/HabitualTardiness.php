@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\DtrUpload;
 use App\Services\Attendance\HabitualTardiness as Tardiness;
 use BackedEnum;
@@ -21,6 +22,8 @@ use UnitEnum;
  */
 class HabitualTardiness extends Page
 {
+    use SearchesEmployees;
+
     protected string $view = 'filament.pages.habitual-tardiness';
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::ExclamationTriangle;
@@ -78,7 +81,10 @@ class HabitualTardiness extends Page
     {
         // A year or half sent from outside the filters lists nothing rather than fail.
         $valid = $this->year >= 2000 && $this->year <= 2100 && in_array($this->half, [1, 2], true);
-        $rows = $valid ? app(Tardiness::class)->semester($this->year, $this->half) : [];
+        $rows = array_values(array_filter(
+            $valid ? app(Tardiness::class)->semester($this->year, $this->half) : [],
+            fn (array $row): bool => $this->matchesSearch($row['employee']),
+        ));
         $firstDtr = DtrUpload::query()->min('period_start');
         $oldest = min($valid ? $this->year : now()->year, $firstDtr !== null ? CarbonImmutable::parse($firstDtr)->year : now()->year);
 

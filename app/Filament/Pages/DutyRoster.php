@@ -3,11 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\Office;
 use App\Models\RosterEntry;
 use App\Models\Schedule;
 use App\Services\Attendance\Roster;
+use App\Services\MonthOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
@@ -28,6 +30,7 @@ use UnitEnum;
  */
 class DutyRoster extends Page
 {
+    use SearchesEmployees;
     use WithPagination;
 
     /** Rows a page can hold, for the pagination's select. */
@@ -45,9 +48,6 @@ class DutyRoster extends Page
 
     /** From the office filter, which sends a string; blank for all offices. */
     public int|string|null $officeId = null;
-
-    /** From the search bar (HR, 2026-12-01): part of a name or plantilla item; like the office filter, it only hides rows. */
-    public string $search = '';
 
     /** "Y-m", from the month input. */
     public string $month = '';
@@ -83,11 +83,6 @@ class DutyRoster extends Page
     }
 
     public function updatedPerPage(): void
-    {
-        $this->resetPage();
-    }
-
-    public function updatedSearch(): void
     {
         $this->resetPage();
     }
@@ -177,16 +172,16 @@ class DutyRoster extends Page
     {
         $month = $this->loadedMonth !== '' ? CarbonImmutable::createFromFormat('!Y-m', $this->loadedMonth) : null;
         $office = filled($this->officeId) ? Office::find($this->officeId) : null;
-        $search = mb_strtolower(trim($this->search));
         $employees = ($month !== null ? app(Roster::class)->employees($office) : collect())
-            ->when($search !== '', fn ($employees) => $employees->filter(
-                fn (Employee $employee): bool => str_contains(mb_strtolower("{$employee->full_name} {$employee->plantilla_item}"), $search),
-            )->values());
+            ->filter(fn (Employee $employee): bool => $this->matchesSearch($employee))
+            ->values();
         $perPage = in_array($this->perPage, self::PAGE_SIZES, true) ? $this->perPage : 25;
         $page = $this->getPage();
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            // A dropdown of the year's months, and next month's, since a roster is typed ahead (HR, 2026-12-01).
+            'months' => MonthOptions::options([now()->addMonthNoOverflow()->format('Y-m'), $this->loadedMonth]),
             'schedules' => Schedule::query()->where('is_active', true)->orderBy('code')->get(),
             'employees' => new LengthAwarePaginator($employees->forPage($page, $perPage)->values(), $employees->count(), $perPage, $page),
             'pageSizes' => self::PAGE_SIZES,

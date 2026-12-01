@@ -6,6 +6,7 @@ use App\Models\DtrUpload;
 use App\Services\Attendance\DtrImporter;
 use App\Services\Attendance\DtrPdfReader;
 use App\Services\Attendance\UnreadableDtr;
+use App\Services\MonthOptions;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -111,19 +112,14 @@ class UploadDtrsAction extends Action
     }
 
     /**
-     * This month and the eleven before it, newest first: "2026-10" => "October 2026".
+     * Every month of this year and the twelve before this one, newest first:
+     * "2026-10" => "October 2026" (HR, 2026-12-01: complete months).
      *
      * @return array<string, string>
      */
     private static function months(): array
     {
-        $months = [];
-
-        for ($month = CarbonImmutable::today()->startOfMonth(), $i = 0; $i < 12; $month = $month->subMonth(), $i++) {
-            $months[$month->format('Y-m')] = $month->format('F Y');
-        }
-
-        return $months;
+        return MonthOptions::options(array_map(fn (int $back): string => CarbonImmutable::today()->startOfMonth()->subMonths($back)->format('Y-m'), range(0, 12)));
     }
 
     /**

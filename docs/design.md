@@ -170,11 +170,16 @@ decoration.
   except the Profile: a few fields, at `FourExtraLarge`, so they read as one column.
 - **Breakpoints** (Filament's): 640px, 768px, 1024px (the desktop frame), 1280px
   (the dashboard's four columns).
-- **A page, top to bottom:**
-  1. Breadcrumbs.
-  2. The title, 28px bold, with header actions on the right.
-  3. One section or table per job. A section's filters sit in its header
+- **A page, top to bottom** (no breadcrumbs on any page since 2026-12-01, `->breadcrumbs(false)`):
+  1. The title, 28px bold, with header actions on the right.
+  2. One section or table per job. A section's filters sit in its header
      (`afterHeader`), each with a visible label.
+  3. Its search at the top left of the section's content (`filament.grid-search`,
+     `SearchesEmployees`), as a table's search sits at the left of its toolbar; a
+     page's own filter (Without pay only) at the right of the same row.
+- **Months are always a dropdown, never a typed month, and list every month of the
+  year** plus whatever other months the screen needs (an earlier month with data,
+  next month on the Duty Roster), newest first (`MonthOptions::options()`, HR 2026-12-01).
 - **Every screen fits a laptop or a tablet** (HR, 2026-11-18): no sideways
   scroll at 1536, 1366, 1280, 1024 or 768px. The content is narrowest at
   1024px, about 700px, since the sidebar is still there.
@@ -503,7 +508,7 @@ Filament notifications:
 
 Laid out after a reference HR chose, and the only page with a heading on screen.
 
-- **Panel** (HR's reference, 2026-11-23): under the breadcrumbs, the heading, tabs,
+- **Panel** (HR's reference, 2026-11-23): 16px under the topbar, as every page's title, the heading, tabs,
   cards and sections sit in one white panel (16px corners) with a soft blue wash at
   its top right; 24px inside from 768px.
 - **Heading:** a 128px round photo (their initials without one) with a white ring at

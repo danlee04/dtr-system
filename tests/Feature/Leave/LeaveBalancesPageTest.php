@@ -58,6 +58,22 @@ class LeaveBalancesPageTest extends TestCase
             ->assertDontSee("\u{2212}0.100");
     }
 
+    public function test_the_month_dropdown_lists_every_month_of_the_year_and_the_search_finds_a_name(): void
+    {
+        // Complete months, a dropdown; a search bar at the left, as on every table (HR, 2026-12-01).
+        $this->actingAs(User::factory()->create());
+        Employee::factory()->create(['last_name' => 'Abad', 'first_name' => 'Ana']);
+        Employee::factory()->create(['last_name' => 'Cruz', 'first_name' => 'Ben']);
+
+        $page = Livewire::test(LeaveBalances::class);
+        $this->assertSame(['2026-12', '2026-11', '2026-10'], array_slice(array_keys($page->instance()->months()), 0, 3));
+        $this->assertCount(12, $page->instance()->months());
+
+        $page->set('search', 'cruz')
+            ->assertSee('Cruz, Ben')
+            ->assertDontSee('Abad, Ana');
+    }
+
     public function test_a_reopened_dtr_or_a_cancelled_leave_takes_nothing(): void
     {
         $this->actingAs(User::factory()->create());

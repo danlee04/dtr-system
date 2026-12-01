@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\LeaveType;
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
 use App\Models\Office;
@@ -30,6 +31,7 @@ use UnitEnum;
  */
 class LeaveOpeningBalances extends Page
 {
+    use SearchesEmployees;
     use WithPagination;
 
     /** Rows a page can hold, for the pagination's select. */
@@ -204,7 +206,9 @@ class LeaveOpeningBalances extends Page
     protected function getViewData(): array
     {
         $office = filled($this->officeId) ? Office::find($this->officeId) : null;
-        $employees = app(OpeningBalances::class)->employees($office);
+        $employees = app(OpeningBalances::class)->employees($office)
+            ->filter(fn (Employee $employee): bool => $this->matchesSearch($employee))
+            ->values();
         $perPage = in_array($this->perPage, self::PAGE_SIZES, true) ? $this->perPage : 25;
         $page = $this->getPage();
         $onPage = $employees->forPage($page, $perPage)->values();

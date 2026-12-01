@@ -6,14 +6,6 @@
     >
         <x-slot name="afterHeader">
             <div class="dtr-grid-pickers">
-                {{-- Finds a row by name or plantilla item; like the office filter, it only hides rows (HR, 2026-12-01). --}}
-                <label class="dtr-grid-picker dtr-grid-search">
-                    <span class="fi-sr-only">Search</span>
-                    <x-filament::input.wrapper :prefix-icon="\Filament\Support\Icons\Heroicon::MagnifyingGlass" inline-prefix>
-                        <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search employee" autocomplete="off" />
-                    </x-filament::input.wrapper>
-                </label>
-
                 <label class="dtr-grid-picker">
                     Office
                     <x-filament::input.wrapper>
@@ -29,7 +21,11 @@
                 <label class="dtr-grid-picker">
                     Month
                     <x-filament::input.wrapper>
-                        <x-filament::input type="month" wire:model.live="month" />
+                        <x-filament::input.select wire:model.live="month">
+                            @foreach ($months as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </x-filament::input.select>
                     </x-filament::input.wrapper>
                 </label>
             </div>
@@ -51,6 +47,8 @@
                 description="The roster covers one calendar month, a column for each day."
             />
         @else
+            @include('filament.grid-search')
+
             {{-- The codes to type: a card each, its hours under it a block a line; it folds away to give the grid room (HR, 2026-12-01). --}}
             <details class="dtr-roster-legend" open>
                 <summary>

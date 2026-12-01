@@ -19,7 +19,11 @@
                 <label class="dtr-grid-picker">
                     Month
                     <x-filament::input.wrapper>
-                        <x-filament::input type="month" wire:model.live="month" />
+                        <x-filament::input.select wire:model.live="month">
+                            @foreach ($months as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </x-filament::input.select>
                     </x-filament::input.wrapper>
                 </label>
             </div>
@@ -33,13 +37,16 @@
             </ul>
         @endif
 
-        {{-- Out of the header, which a third control squeezes on a tablet, and shown even when nothing matches, so it can be cleared. --}}
-        @if ($monthName !== null)
-            <label class="dtr-grid-picker dtr-grid-count">
-                <x-filament::input.checkbox wire:model.live="withoutPayOnly" />
-                Without pay only
-            </label>
-        @endif
+        {{-- The search at the left, as on every table; Without pay only at the right, out of the header, which a third control squeezes on a tablet. --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
+            @if ($monthName !== null)
+                <label class="dtr-grid-picker">
+                    <x-filament::input.checkbox wire:model.live="withoutPayOnly" />
+                    Without pay only
+                </label>
+            @endif
+        </div>
 
         @if ($rows->total() > 0)
             <p class="dtr-grid-count">
@@ -116,10 +123,12 @@
             <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedCalendar" heading="Choose a month"
                 description="The summary covers one calendar month." />
         @else
-            <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup" heading="No one to summarize"
-                :description="filled($officeId)
-                    ? 'This office has no active employees who earn leave credits.'
-                    : 'No active employee earns leave credits yet.'" />
+            <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup" :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one to summarize'"
+                :description="match (true) {
+                    filled(trim($search)) => 'Try part of the last name, or the plantilla item.',
+                    filled($officeId) => 'This office has no active employees who earn leave credits.',
+                    default => 'No active employee earns leave credits yet.',
+                }" />
         @endif
     </x-filament::section>
 </x-filament-panels::page>

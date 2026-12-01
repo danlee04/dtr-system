@@ -3,9 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\SearchesEmployees;
+use App\Filament\Resources\DtrUploads\Tables\DtrUploadsTable;
 use App\Models\DtrUpload;
 use App\Models\Office;
 use App\Services\Attendance\MonthlyTotals;
+use App\Services\MonthOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
@@ -25,6 +28,7 @@ use UnitEnum;
  */
 class MonthlySummary extends Page
 {
+    use SearchesEmployees;
     use WithPagination;
 
     /** Rows a page can hold, for the pagination's select. */
@@ -120,12 +124,16 @@ class MonthlySummary extends Page
             $rows = array_values(array_filter($rows, fn (array $row): bool => bccomp($row['withoutPay']['total'], '0', 3) > 0));
         }
 
+        $rows = array_values(array_filter($rows, fn (array $row): bool => $this->matchesSearch($row['employee'])));
+
         // Every row is counted for the totals and the download; the page shows a slice.
         $perPage = in_array($this->perPage, self::PAGE_SIZES, true) ? $this->perPage : 25;
         $page = $this->getPage();
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            // A dropdown of the year's months, any earlier month with a DTR, and last month (HR, 2026-12-01).
+            'months' => MonthOptions::options([...array_keys(DtrUploadsTable::months()), now()->subMonthNoOverflow()->format('Y-m'), $this->month]),
             'monthName' => $month?->format('F Y'),
             'rows' => new LengthAwarePaginator(array_slice($rows, ($page - 1) * $perPage, $perPage), count($rows), $perPage, $page),
             'pageSizes' => self::PAGE_SIZES,
