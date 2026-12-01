@@ -2673,21 +2673,21 @@
      * An employee's own dashboard: their balances wide beside the quick actions,
      * then their latest DTR beside the leave waiting for approval.
      */
-    /* E, the last month's credits (2026-12-01), under the leave waiting for approval, the DTR beside both. */
+    /* E, the last month's credits, under the leave waiting for approval, the DTR beside both; F, monetization, across under them (2026-12-01). */
     .dtr-dash.is-mine {
-        grid-template-areas: "top" "a" "b" "c" "d" "e";
+        grid-template-areas: "top" "a" "b" "c" "d" "e" "f";
     }
 
     @media (min-width: 48rem) {
         .dtr-dash.is-mine {
-            grid-template-areas: "top top" "a a" "c c" "b d" "e e";
+            grid-template-areas: "top top" "a a" "c c" "b d" "e f";
         }
     }
 
     @media (min-width: 80rem) {
         .dtr-dash.is-mine {
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            grid-template-areas: "top top top" "a a b" "c c d" "c c e";
+            grid-template-areas: "top top top" "a a b" "c c d" "c c e" "f f f";
         }
 
         /* The four balances across their card, as the employee page's five. */
@@ -2714,6 +2714,13 @@
 
     .dtr-dash-credits th:first-child {
         text-align: start;
+    }
+
+    /* Under a row's name, what it counts (VL; 50% of VL + SL), small and grey. */
+    .dtr-dash-credits tbody th .dtr-dash-muted {
+        display: block;
+        font-size: var(--text-xs);
+        font-weight: var(--font-weight-normal);
     }
 
     .dtr-dash-credits thead th {

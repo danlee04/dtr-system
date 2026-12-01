@@ -507,7 +507,11 @@ Filament notifications:
   with Print), and under it Leave credits (2026-12-01): a small table of the last
   month credited, VL and SL rows, Earned · Correction (days without pay found after
   it was credited, with a minus sign) · Total in bold (`.dtr-dash-credits`); Your
-  DTR spans both rows beside them. A navy icon before each card title. Three
+  DTR spans both rows beside them; then Leave monetization across the bottom
+  (2026-12-01): the same small table, Regular (VL) and Special (50% of VL + SL),
+  Days · Amount in pesos by HR's formula S × D × 0.0481927 (`Monetization`), "Needs 15
+  VL" where regular is not open yet, and a note with their monthly salary, or "ask HR
+  to set your salary grade" without one. A navy icon before each card title. Three
   columns from 1280px; balances and the DTR full width from 768px, Leave credits
   full width under them; one column on phones. An employee's
   pages have no topbar, so their titles have 32px above them, not 16px.

@@ -10,6 +10,7 @@ use App\Models\LeaveApplication;
 use App\Services\DashboardFigures;
 use App\Services\Leave\LeaveLedger;
 use App\Services\Leave\LeavePosting;
+use App\Services\Leave\Monetization;
 use App\Services\MonthOptions;
 use BackedEnum;
 use Carbon\CarbonImmutable;
@@ -103,9 +104,12 @@ class Dashboard extends BaseDashboard
         $employee = $user->employee;
         $dtr = DtrUpload::query()->whereBelongsTo($employee)->with(['employee', 'days'])->latest('period_start')->first();
 
+        $balances = $ledger->balances($employee);
+
         return [
             'employee' => $employee,
-            'balances' => $ledger->balances($employee),
+            'balances' => $balances,
+            'monetization' => Monetization::for($employee, $balances),
             'credit' => $ledger->lastCredit($employee),
             'dtr' => $dtr,
             'computed' => $dtr?->isComputed() ? $dtr->computed() : null,

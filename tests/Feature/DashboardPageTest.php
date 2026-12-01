@@ -99,6 +99,19 @@ class DashboardPageTest extends TestCase
             ->assertSeeInOrder(['Leave credits', 'October 2026', 'Vacation', '1.250', "\u{2212}0.042", '1.208', 'Sick', '1.250', "\u{2212}0.042", '1.208']);
     }
 
+    public function test_an_employee_sees_what_their_leave_is_worth_in_pesos(): void
+    {
+        // S × D × 0.0481927, regular and special (HR, 2026-12-01); SG 11 Step 2 is 31,820 in 2026.
+        $this->travelTo('2026-12-01');
+        $account = User::factory()->employee(Employee::factory()->create(['salary_grade' => 11, 'salary_step' => 2]))->create();
+        LeaveLedgerEntry::factory()->for($account->employee)->create(['leave_type' => 'VL', 'days' => '20.000', 'kind' => LedgerKind::Opening, 'posted_on' => '2026-09-30']);
+        LeaveLedgerEntry::factory()->for($account->employee)->create(['leave_type' => 'SL', 'days' => '40.000', 'kind' => LedgerKind::Opening, 'posted_on' => '2026-09-30']);
+
+        $this->actingAs($account)
+            ->get('/')
+            ->assertSeeInOrder(['Leave monetization', 'Regular', '15.000', '23,002.38', 'Special', '30.000', '46,004.75', '31,820.00']);
+    }
+
     public function test_the_dashboard_shows_how_many_dtrs_are_final_and_the_offices_not_done(): void
     {
         $nursing = Office::factory()->create(['name' => 'Nursing Service']);

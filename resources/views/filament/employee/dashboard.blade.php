@@ -215,5 +215,55 @@
                 <p class="dtr-dash-muted">1.250 a month for a whole month; each day without pay lowers it.</p>
             @endif
         </section>
+
+        {{-- F: what their leave is worth in pesos, by HR's formula (HR, 2026-12-01). --}}
+        <section class="dtr-dash-card dtr-dash-f" aria-labelledby="dash-f">
+            <div class="dtr-dash-titled">
+                <span class="dtr-dash-title-icon" aria-hidden="true"><x-filament::icon :icon="Heroicon::Banknotes" /></span>
+                <div>
+                    <h2 id="dash-f" class="dtr-dash-title">Leave monetization</h2>
+                    <p class="dtr-dash-sub">What your leave credits are worth in pesos</p>
+                </div>
+            </div>
+
+            <table class="dtr-dash-credits">
+                <thead>
+                    <tr>
+                        <th scope="col">Kind</th>
+                        <th scope="col">Days</th>
+                        <th scope="col">Amount</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($monetization['rows'] as $row)
+                        <tr>
+                            <th scope="row">
+                                {{ $row['kind'] === 'regular' ? 'Regular' : 'Special' }}
+                                <span class="dtr-dash-muted">{{ $row['kind'] === 'regular' ? 'VL' : '50% of VL + SL' }}</span>
+                            </th>
+                            <td>{{ $row['eligible'] ? $row['days'] : '—' }}</td>
+                            <td>
+                                @if (! $row['eligible'])
+                                    <span class="dtr-dash-muted">Needs 15 VL</span>
+                                @elseif ($row['amount'] === null)
+                                    —
+                                @else
+                                    ₱{{ number_format((float) $row['amount'], 2) }}
+                                @endif
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+
+            @if ($monetization['salary'] === null)
+                <p class="dtr-dash-muted">No amount yet: ask HR to set your salary grade.</p>
+            @else
+                <p class="dtr-dash-muted">
+                    Salary × days × 0.0481927, on your monthly salary of ₱{{ number_format((float) $monetization['salary'], 2) }}.
+                    Regular: from 15 days of VL, 5 kept, up to 30 a year. Special: for health, calamity, education or debts, with the agency head's approval.
+                </p>
+            @endif
+        </section>
     </div>
 @endif
