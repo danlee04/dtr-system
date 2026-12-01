@@ -13,6 +13,7 @@ use App\Models\ScheduleAssignment;
 use App\Models\User;
 use App\Services\Leave\DtrDeduction;
 use App\Services\Leave\LeaveLedger;
+use App\Services\Leave\LeavePosting;
 use Carbon\CarbonPeriod;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
@@ -98,6 +99,45 @@ class DtrDeductionTest extends TestCase
             ['October 2026 DTR final', "Deducted: VL \u{2212}0.100."],
             ['October 2026 DTR reopened', 'HR reopened it to check it again. What it took was given back until it is marked final again.'],
         ], $account->notifications()->reorder('created_at')->get()->map(fn ($notice): array => [$notice->data['title'], $notice->data['body']])->all());
+    }
+
+    /** @return list<string> "{posted_on} {type} {days} {period}" of the credit corrections, in the order posted */
+    private function creditCorrections(): array
+    {
+        return LeaveLedgerEntry::query()->where('kind', LedgerKind::CreditCorrection)->orderBy('id')->get()
+            ->map(fn (LeaveLedgerEntry $row): string => "{$row->posted_on->toDateString()} {$row->leave_type->value} {$row->days} {$row->period}")->all();
+    }
+
+    public function test_days_without_pay_on_a_final_dtr_lower_the_months_credit_until_it_is_reopened(): void
+    {
+        // Five absent days take October's 1.250 SL, then 3.750 VL, plus 0.100 for late: VL 1.250 − 3.850 = −2.600 without pay.
+        // October's credit becomes 1.25 × (30 − 2.6) ÷ 30 = 1.142, so 0.108 less (HR, 2026-12-01).
+        $upload = $this->upload(absentOn: ['2026-10-05', '2026-10-06', '2026-10-07', '2026-10-08', '2026-10-09']);
+
+        $this->deduction()->finalize($upload, $this->hr);
+
+        $this->assertSame('2.600', $this->deduction()->withoutPay($upload));
+        $this->assertSame(['2026-11-03 VL -0.108 2026-10', '2026-11-03 SL -0.108 2026-10'], $this->creditCorrections());
+
+        $this->deduction()->reopen($upload, $this->hr);
+
+        $this->assertSame([
+            '2026-11-03 VL -0.108 2026-10', '2026-11-03 SL -0.108 2026-10',
+            '2026-11-03 VL 0.108 2026-10', '2026-11-03 SL 0.108 2026-10',
+        ], $this->creditCorrections());
+    }
+
+    public function test_a_month_credited_after_its_dtr_is_final_takes_the_dtrs_days_without_pay(): void
+    {
+        // No absent day, so Final posts no credit first: 0.100 for late takes VL from 0 to −0.100.
+        $upload = $this->upload();
+        $this->deduction()->finalize($upload, $this->hr);
+
+        app(LeavePosting::class)->catchUp();
+
+        // 1.25 × (30 − 0.1) ÷ 30 = 1.246.
+        $this->assertSame(['1.246', '1.246'], LeaveLedgerEntry::query()->whereBelongsTo($upload->employee)->where('kind', LedgerKind::MonthlyCredit)->pluck('days')->all());
+        $this->assertSame([], $this->creditCorrections());
     }
 
     public function test_vl_goes_negative_when_it_is_short(): void
@@ -219,7 +259,8 @@ class DtrDeductionTest extends TestCase
             ['SL', '-1.250', LedgerKind::DtrDeduction],
             ['VL', '-1.750', LedgerKind::DtrDeduction],
         ], $this->rows());
-        $this->assertSame(['-0.600', '0.000'], [
+        // VL at −0.600 is 0.600 without pay, which lowers October's credit to 1.225 on both (HR, 2026-12-01).
+        $this->assertSame(['-0.625', '-0.025'], [
             app(LeaveLedger::class)->balance($upload->employee, LeaveType::Vacation),
             app(LeaveLedger::class)->balance($upload->employee, LeaveType::Sick),
         ]);

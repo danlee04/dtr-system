@@ -34,7 +34,7 @@ HR no longer keeps balances by hand.
 
 - Leave types and their rules (see **Leave types**).
 - Opening balances, typed in by HR from its current copy.
-- Credits posted automatically: VL and SL every 1st of the month; SPL and
+- Credits posted automatically: VL and SL on every month's last day (every 1st until HR changed it on 2026-12-01); SPL and
   Wellness every 1 January; the year-end lapse and the forced-leave deduction
   every 31 December.
 - HR adjustments, each with a reason.
@@ -64,7 +64,7 @@ HR no longer keeps balances by hand.
 |---|---|
 | Where balances come from on day one | HR types them in from the copy it keeps |
 | Leave types | 15 VL, 15 SL, 5 Wellness, 3 SPL, "at iba pa" |
-| When VL and SL are credited | Every 1st of the month (15 a year, so 1.25 each) |
+| When VL and SL are credited | Every 1st of the month (15 a year, so 1.25 each); on the month's last day from 2026-12-01 |
 | Leave without pay, a partial first month | Both reduce the 1.25, by the CSC table |
 | When the system starts | As soon as it is built, not 1 January |
 | Unused SPL and Wellness | Lapse at year end; nothing carries over |
@@ -222,10 +222,16 @@ else as an adjustment.
 
 ### Monthly credits
 
-On every 1st of the month after `LEAVE_START_DATE`, each employee who earned
-credits in **the month just ended** receives that month's VL and SL credit,
-dated the 1st. A credit is for a month already served, because leave without
-pay in it can only be known once it is over.
+On the last day of every month from `LEAVE_START_DATE`, each employee who
+earned credits in **that month** receives its VL and SL credit, dated that day
+(HR, 2026-12-01; it came on the next month's 1st before, and the credits
+already posted were moved to their month's last day). Days without pay known
+later, from leave filed afterwards or from the month's DTR marked final, are
+posted as a correction dated the day they become known; a DTR reopened posts
+the opposite.
+
+Days without pay are leave filed without pay and, since 2026-12-01, what a
+month's final DTR took below zero (the Monthly Summary's "Without pay: DTR").
 
 An employee earns on a date when they are permanent or co-terminous, active,
 not deleted, hired on or before it (or with no hire date), and not separated

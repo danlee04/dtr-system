@@ -6,6 +6,7 @@ use App\Enums\EmploymentStatus;
 use App\Enums\LeaveApplicationStatus;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
+use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
 use App\Models\LeaveLedgerEntry;
@@ -14,8 +15,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Posts what the calendar owes: each month's VL and SL credit on the 1st of
- * the next; on 31 December the forced leave not taken and the SPL and
+ * Posts what the calendar owes: each month's VL and SL credit on its last
+ * day (HR, 2026-12-01; the 1st of the next month before); on 31 December the forced leave not taken and the SPL and
  * Wellness that lapse; on 1 January the new year's SPL and Wellness. Every
  * row carries a posting key that is unique in the database, so a second run,
  * or two runs at once, post nothing twice, and a PC that was off catches up
@@ -81,7 +82,7 @@ final class LeavePosting
         $employees = $this->employees();
         $posted = 0;
 
-        for ($month = $this->firstUnpostedMonth($start); $month->addMonth()->lessThanOrEqualTo($today); $month = $month->addMonth()) {
+        for ($month = $this->firstUnpostedMonth($start); $month->endOfMonth()->startOfDay()->lessThanOrEqualTo($today); $month = $month->addMonth()) {
             $posted += DB::transaction(fn (): int => $this->postMonthlyCredits($employees, $month));
         }
 
@@ -95,7 +96,7 @@ final class LeavePosting
     /**
      * Posts what is due today, when LEAVE_START_DATE is set. Anything that
      * checks a balance calls it first, so the PC's first hour after being
-     * off never checks against a ledger that is missing a 1st.
+     * off never checks against a ledger that is missing a month's credit.
      */
     public function catchUp(): int
     {
@@ -335,35 +336,89 @@ final class LeavePosting
         $rows = [];
 
         foreach ($changes as $period => $change) {
-            $credited = LeaveLedgerEntry::query()
-                ->whereBelongsTo($employee)
-                ->where('leave_type', LeaveType::Vacation)
-                ->where('period', $period)
-                ->where('kind', LedgerKind::MonthlyCredit)
-                ->exists();
-
-            if (! $credited) {
-                continue;
-            }
-
             $month = CarbonImmutable::createFromFormat('!Y-m', $period);
-            $serviceDays = $this->serviceDays($employee, $month);
-            $withoutPay = $this->daysWithoutPayIn($month, $employee->id)[$employee->id] ?? '0';
-            $difference = bcsub(self::creditFor($serviceDays, $withoutPay), self::creditFor($serviceDays, bcsub($withoutPay, $change, 3)), 3);
-
-            if (bccomp($difference, '0', 3) === 0) {
-                continue;
-            }
-
-            foreach ([LeaveType::Vacation, LeaveType::Sick] as $type) {
-                $rows[] = $this->row(
-                    $employee, $type, CarbonImmutable::today(), $difference,
-                    LedgerKind::CreditCorrection, $period, null, "Correction for {$month->format('F Y')}, leave #{$application->id}",
-                );
-            }
+            $rows = [...$rows, ...$this->correction($employee, $month, $change, "Correction for {$month->format('F Y')}, leave #{$application->id}")];
         }
 
         return $this->insert($rows);
+    }
+
+    /**
+     * Posts what a DTR's days without pay change in its month's credit, as
+     * correctCredits() does for leave (HR, 2026-12-01): $change is what its
+     * Final took below zero, or the opposite when it is reopened. Call it
+     * once the DTR is marked final, or reopened.
+     *
+     * @return int the number of rows inserted
+     */
+    public function correctCreditsForDtr(DtrUpload $upload, string $change, string $remarks): int
+    {
+        return $this->insert($this->correction($upload->employee, $upload->period_start->toImmutable()->startOfMonth(), $change, $remarks));
+    }
+
+    /**
+     * The VL and SL rows that set a credited month right after its days
+     * without pay changed by $change: the credit with them, less the credit
+     * without the change, on the same days of service. None when the month
+     * is not credited yet (its posting takes the days in) or nothing changes.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function correction(Employee $employee, CarbonImmutable $month, string $change, string $remarks): array
+    {
+        $period = $month->format('Y-m');
+        $credited = LeaveLedgerEntry::query()
+            ->whereBelongsTo($employee)
+            ->where('leave_type', LeaveType::Vacation)
+            ->where('period', $period)
+            ->where('kind', LedgerKind::MonthlyCredit)
+            ->exists();
+
+        if (! $credited || bccomp($change, '0', 3) === 0) {
+            return [];
+        }
+
+        $serviceDays = $this->serviceDays($employee, $month);
+        $withoutPay = $this->creditDaysWithoutPay($month, $employee->id)[$employee->id] ?? '0';
+        $difference = bcsub(self::creditFor($serviceDays, $withoutPay), self::creditFor($serviceDays, bcsub($withoutPay, $change, 3)), 3);
+
+        if (bccomp($difference, '0', 3) === 0) {
+            return [];
+        }
+
+        return array_map(
+            fn (LeaveType $type): array => $this->row($employee, $type, CarbonImmutable::today(), $difference, LedgerKind::CreditCorrection, $period, null, $remarks),
+            [LeaveType::Vacation, LeaveType::Sick],
+        );
+    }
+
+    /**
+     * The days without pay that lower a month's credit: leave filed without
+     * pay, and what the month's final DTRs took below zero (HR, 2026-12-01).
+     *
+     * @return array<int, string> employee id → days
+     */
+    private function creditDaysWithoutPay(CarbonImmutable $month, ?int $employeeId = null): array
+    {
+        $totals = $this->daysWithoutPayIn($month, $employeeId);
+        $deduction = app(DtrDeduction::class);
+
+        $finals = DtrUpload::query()
+            ->whereNotNull('finalized_at')
+            ->whereDate('period_start', '>=', $month->startOfMonth())
+            ->whereDate('period_start', '<=', $month->endOfMonth())
+            ->when($employeeId !== null, fn ($query) => $query->where('employee_id', $employeeId))
+            ->get();
+
+        foreach ($finals as $upload) {
+            $days = $deduction->withoutPay($upload);
+
+            if (bccomp($days, '0', 3) > 0) {
+                $totals[$upload->employee_id] = bcadd($totals[$upload->employee_id] ?? '0', $days, 3);
+            }
+        }
+
+        return $totals;
     }
 
     private function earnsOn(Employee $employee, CarbonImmutable $date): bool
@@ -376,7 +431,7 @@ final class LeavePosting
     private function postMonthlyCredits(Collection $employees, CarbonImmutable $month): int
     {
         $period = $month->format('Y-m');
-        $withoutPay = $this->daysWithoutPayIn($month);
+        $withoutPay = $this->creditDaysWithoutPay($month);
         $rows = [];
 
         foreach ($employees as $employee) {
@@ -390,7 +445,7 @@ final class LeavePosting
 
             foreach ([LeaveType::Vacation, LeaveType::Sick] as $type) {
                 $rows[] = $this->row(
-                    $employee, $type, $month->addMonth(), $credit,
+                    $employee, $type, $month->endOfMonth()->startOfDay(), $credit,
                     LedgerKind::MonthlyCredit, $period, "credit:{$employee->id}:{$type->value}:{$period}",
                 );
             }

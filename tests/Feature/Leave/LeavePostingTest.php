@@ -28,28 +28,29 @@ class LeavePostingTest extends TestCase
         $this->assertSame('0.000', LeavePosting::creditFor(30, '30.000'));
     }
 
-    public function test_the_first_of_the_month_credits_the_month_just_ended(): void
+    public function test_the_last_day_of_the_month_credits_that_month(): void
     {
+        // On the month's last day, not the next month's 1st (HR, 2026-12-01).
         $employee = Employee::factory()->create();
 
-        $this->assertSame(2, $this->runPosting('2026-12-01'));
-        $this->assertSame(['2026-12-01 SL 1.250', '2026-12-01 VL 1.250'], $this->credits($employee));
+        $this->assertSame(2, $this->runPosting('2026-11-30'));
+        $this->assertSame(['2026-11-30 SL 1.250', '2026-11-30 VL 1.250'], $this->credits($employee));
         $this->assertSame('2026-11', $employee->leaveLedgerEntries()->first()->period);
     }
 
-    public function test_nothing_is_due_before_the_month_has_ended(): void
+    public function test_nothing_is_due_before_the_months_last_day(): void
     {
         Employee::factory()->create();
 
-        $this->assertSame(0, $this->runPosting('2026-11-30'));
+        $this->assertSame(0, $this->runPosting('2026-11-29'));
     }
 
     public function test_a_second_run_posts_nothing(): void
     {
         Employee::factory()->create();
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
-        $this->assertSame(0, $this->runPosting('2026-12-01'));
+        $this->assertSame(0, $this->runPosting('2026-11-30'));
     }
 
     public function test_missed_months_are_caught_up_with_their_own_dates(): void
@@ -59,7 +60,7 @@ class LeavePostingTest extends TestCase
         $this->runPosting('2027-03-05');
 
         $this->assertSame(
-            ['2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01'],
+            ['2026-11-30', '2026-12-31', '2027-01-31', '2027-02-28'],
             $employee->leaveLedgerEntries()
                 ->where('leave_type', 'VL')
                 ->orderBy('posted_on')
@@ -74,10 +75,10 @@ class LeavePostingTest extends TestCase
         $hired = Employee::factory()->create(['date_hired' => '2026-11-15']);
         $separated = Employee::factory()->create(['date_separated' => '2026-11-10']);
 
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
-        $this->assertSame(['2026-12-01 SL 0.667', '2026-12-01 VL 0.667'], $this->credits($hired));
-        $this->assertSame(['2026-12-01 SL 0.417', '2026-12-01 VL 0.417'], $this->credits($separated));
+        $this->assertSame(['2026-11-30 SL 0.667', '2026-11-30 VL 0.667'], $this->credits($hired));
+        $this->assertSame(['2026-11-30 SL 0.417', '2026-11-30 VL 0.417'], $this->credits($separated));
     }
 
     public function test_no_row_for_a_month_the_employee_did_not_serve(): void
@@ -85,7 +86,7 @@ class LeavePostingTest extends TestCase
         $later = Employee::factory()->create(['date_hired' => '2026-12-02']);
         $gone = Employee::factory()->create(['date_separated' => '2026-10-31']);
 
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
         $this->assertSame([], $this->credits($later));
         $this->assertSame([], $this->credits($gone));
@@ -99,7 +100,7 @@ class LeavePostingTest extends TestCase
         tap(Employee::factory()->create())->delete();
         $coterminous = Employee::factory()->create(['employment_status' => EmploymentStatus::Coterminous]);
 
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
         $this->assertSame(2, LeaveLedgerEntry::count());
         $this->assertCount(2, $this->credits($coterminous));
@@ -110,16 +111,16 @@ class LeavePostingTest extends TestCase
         Employee::factory()->create();
         $converted = Employee::factory()->create(['employment_status' => EmploymentStatus::JobOrder]);
         $reactivated = Employee::factory()->create(['is_active' => false]);
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
         $converted->update(['employment_status' => EmploymentStatus::Permanent]);
         $reactivated->update(['is_active' => true]);
         $added = Employee::factory()->create(['date_hired' => null]);
-        $this->runPosting('2027-01-01');
+        $this->runPosting('2026-12-31');
 
         foreach ([$converted, $reactivated, $added] as $employee) {
             $this->assertSame(
-                ['2027-01-01 SL 1.250', '2027-01-01 VL 1.250'],
+                ['2026-12-31 SL 1.250', '2026-12-31 VL 1.250'],
                 $this->credits($employee, LedgerKind::MonthlyCredit),
                 "{$employee->full_name} was credited for November.",
             );
@@ -131,9 +132,21 @@ class LeavePostingTest extends TestCase
         Employee::factory()->create();
         $before = Activity::count();
 
-        $this->runPosting('2026-12-01');
+        $this->runPosting('2026-11-30');
 
         $this->assertSame($before, Activity::count());
+    }
+
+    public function test_credits_posted_on_the_1st_move_to_the_last_day_of_their_month(): void
+    {
+        // The October credits went live dated Nov 1, before HR's change (2026-12-01).
+        $employee = Employee::factory()->create();
+        LeaveLedgerEntry::factory()->for($employee)->create(['leave_type' => 'VL', 'days' => '1.250', 'kind' => LedgerKind::MonthlyCredit, 'period' => '2026-10', 'posted_on' => '2026-11-01']);
+        LeaveLedgerEntry::factory()->for($employee)->create(['leave_type' => 'VL', 'days' => '5.000', 'kind' => LedgerKind::Opening, 'posted_on' => '2026-09-30']);
+
+        (require database_path('migrations/2026_12_01_083709_move_monthly_credits_to_the_months_last_day.php'))->up();
+
+        $this->assertSame(['2026-09-30 VL 5.000', '2026-10-31 VL 1.250'], $this->credits($employee));
     }
 
     private function runPosting(string $today): int

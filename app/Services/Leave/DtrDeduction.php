@@ -97,6 +97,9 @@ final class DtrDeduction
             }
 
             $locked->update(['finalized_at' => now(), 'finalized_by_user_id' => $by->id]);
+
+            // What it took below zero lowers its month's credit (HR, 2026-12-01).
+            app(LeavePosting::class)->correctCreditsForDtr($locked, $this->withoutPay($locked), DtrUploadInfolist::month($locked).' DTR: days without pay');
         });
 
         $upload->refresh();
@@ -113,6 +116,9 @@ final class DtrDeduction
                 throw ValidationException::withMessages(['dtr' => 'This DTR is not final.']);
             }
 
+            // Read before the reversal: the month's credit gets back what these days took from it.
+            $owed = $this->withoutPay($locked);
+
             foreach ($this->netByType($locked) as $type => $net) {
                 if (bccomp($net, '0', 3) !== 0) {
                     $this->row($locked, LeaveType::from($type), bcsub('0', $net, 3), LedgerKind::DtrReopened, DtrUploadInfolist::month($locked).' DTR reopened', $by);
@@ -120,6 +126,8 @@ final class DtrDeduction
             }
 
             $locked->update(['finalized_at' => null, 'finalized_by_user_id' => null]);
+
+            app(LeavePosting::class)->correctCreditsForDtr($locked, bcsub('0', $owed, 3), DtrUploadInfolist::month($locked).' DTR reopened');
         });
 
         $upload->refresh();

@@ -18,7 +18,7 @@ class YearEndPostingTest extends TestCase
     public function test_forced_leave_deducts_the_days_not_taken(): void
     {
         $employee = Employee::factory()->create();
-        $this->opening($employee, 'VL', '8.750');   // + November's 1.250 on Dec 1 = 10.000 on Dec 31
+        $this->opening($employee, 'VL', '7.500');   // + November's 1.250 on Nov 30 and December's on Dec 31 = 10.000 on Dec 31
         $this->opening($employee, 'FL', '2.000');
 
         $this->runPosting('2027-01-01');
@@ -29,7 +29,7 @@ class YearEndPostingTest extends TestCase
     public function test_forced_leave_needs_ten_days_of_vl(): void
     {
         $employee = Employee::factory()->create();
-        $this->opening($employee, 'VL', '8.749');   // 9.999 on Dec 31
+        $this->opening($employee, 'VL', '7.499');   // 9.999 on Dec 31
 
         $this->runPosting('2027-01-01');
 
