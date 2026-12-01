@@ -137,6 +137,8 @@ decoration.
 ## 3. Layout
 
 - **Frame (desktop, 1024px and up).**
+  - **Browser tab** (HR, 2026-12-01): "DTR System" alone, not the page's title before it,
+    with DTRC's seal (`public/images/trc-caraga-logo.png`) as its icon.
   - **Sidebar:** 16rem wide, down the screen's whole left edge in a navy gradient
     (HR's reference, 2026-11-23; a white card set 8px in before), with white words
     and solid icons, headings in 14px, and a bright blue gradient pill

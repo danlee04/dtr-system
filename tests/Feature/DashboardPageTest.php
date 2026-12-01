@@ -48,6 +48,15 @@ class DashboardPageTest extends TestCase
             ->assertDontSeeHtml('class="dtr-dash-action-label">Summary');
     }
 
+    public function test_the_browser_tab_shows_the_seal_and_the_apps_name_alone(): void
+    {
+        // "DTR System" alone on every tab, with DTRC's seal as its icon (HR, 2026-12-01).
+        $this->actingAs(User::factory()->create())
+            ->get('/leave-applications')
+            ->assertSeeHtml('<link rel="icon" href="'.asset('images/trc-caraga-logo.png').'" />')
+            ->assertSeeHtml("document.title = 'DTR System';");
+    }
+
     public function test_the_sidebar_has_the_overview_group_and_the_user_with_sign_out_and_no_dark_mode(): void
     {
         $this->actingAs(User::factory()->create(['name' => 'Ana Santos']));

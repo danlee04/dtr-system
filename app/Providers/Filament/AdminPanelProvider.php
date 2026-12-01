@@ -36,6 +36,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandName('DTR System')
             ->brandLogo(fn (): View => view('filament.brand'))
             ->brandLogoHeight('3rem')
+            ->favicon(fn (): string => asset('images/trc-caraga-logo.png'))
             // Search on the topbar's left. The user sits at the sidebar's foot with
             // no menu to open (filament.sidebar-user), as HR asked on 2026-11-10.
             ->globalSearchKeyBindings(['ctrl+k', 'command+k'])
