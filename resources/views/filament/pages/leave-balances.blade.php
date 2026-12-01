@@ -1,8 +1,9 @@
 @use('App\Enums\LeaveType')
 <x-filament-panels::page>
-    <x-filament::section class="dtr-grid" :heading="$monthName"
-        description="Each balance at the end of the month. Where the month took from it: in grey the balance before, in red what it took (DTR deductions, leave, forced leave, lapse and adjustments).">
-        <x-slot name="afterHeader">
+    <x-filament::section class="dtr-grid">
+        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
             <div class="dtr-grid-pickers">
                 <label class="dtr-grid-picker">
                     Office
@@ -27,9 +28,7 @@
                     </x-filament::input.wrapper>
                 </label>
             </div>
-        </x-slot>
-
-        @include('filament.grid-search')
+        </div>
 
         @if ($employees->total() > 0)
             <p class="dtr-grid-count">{{ $employees->total() }} {{ str('employee')->plural($employees->total()) }} who earn leave credits</p>
@@ -76,7 +75,7 @@
                 class="dtr-grid-after" />
 
             <p class="dtr-grid-hint dtr-grid-after">
-                A leave counts in the month of its first date, a monthly credit or a DTR in the month it is for, even when
+                Each balance at the end of the month. Where the month took from it: in grey the balance before, in red what it took (DTR deductions, leave, forced leave, lapse and adjustments). A leave counts in the month of its first date, a monthly credit or a DTR in the month it is for, even when
                 posted later, so October's DTR marked final in November is October's.
             </p>
         @else

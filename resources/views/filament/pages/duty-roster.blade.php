@@ -1,10 +1,16 @@
 <x-filament-panels::page>
-    <x-filament::section
-        class="dtr-grid is-roster"
-        :heading="$days !== [] ? $days[0]->format('F Y') : 'Duty roster'"
-        description="A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule."
-    >
-        <x-slot name="afterHeader">
+    <x-filament::section class="dtr-grid is-roster">
+        @if ($errors->any())
+            <ul role="alert" class="dtr-grid-errors">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
             <div class="dtr-grid-pickers">
                 <label class="dtr-grid-picker">
                     Office
@@ -29,15 +35,7 @@
                     </x-filament::input.wrapper>
                 </label>
             </div>
-        </x-slot>
-
-        @if ($errors->any())
-            <ul role="alert" class="dtr-grid-errors">
-                @foreach ($errors->all() as $message)
-                    <li>{{ $message }}</li>
-                @endforeach
-            </ul>
-        @endif
+        </div>
 
         @if ($days === [])
             <x-filament::empty-state
@@ -47,8 +45,6 @@
                 description="The roster covers one calendar month, a column for each day."
             />
         @else
-            @include('filament.grid-search')
-
             {{-- The codes to type: a card each, its hours under it a block a line; it folds away to give the grid room (HR, 2026-12-01). --}}
             <details class="dtr-roster-legend" open>
                 <summary>
@@ -150,7 +146,7 @@
                 @else
                     <x-filament::badge color="warning" wire:dirty>Unsaved changes</x-filament::badge>
                 @endif
-                <span class="dtr-grid-hint">Type a code from the list above, or OFF for a day off. Save keeps every page and office, not only the one on screen.</span>
+                <span class="dtr-grid-hint">A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule. Type a code from the list above, or OFF for a day off. Save keeps every page and office, not only the one on screen.</span>
             </div>
         @endif
     </x-filament::section>

@@ -1885,6 +1885,22 @@
         max-inline-size: 100%;
     }
 
+    /* In the row with the pickers, the search gives up some width before they drop to a line of their own. */
+    .dtr-grid-toolbar-row > .dtr-grid-toolbar {
+        flex: 0 1 16rem;
+        min-inline-size: 10rem;
+    }
+
+    .dtr-grid-toolbar-row > .dtr-grid-toolbar > .dtr-grid-search {
+        inline-size: 100%;
+    }
+
+    /* The pickers stay at the right, on the search's line or, when they drop, on their own. */
+    .dtr-grid-toolbar-row > .dtr-grid-pickers {
+        margin-inline-start: auto;
+        justify-content: flex-end;
+    }
+
     /* The search and a page's own filter in one row, the search at the left, the filter at the right. */
     .dtr-grid-toolbar-row {
         display: flex;
@@ -1899,18 +1915,9 @@
         margin-bottom: 0;
     }
 
-    /* The roster's heading keeps its width; its three pickers go under it when they do not fit beside it. */
-    .dtr-grid.is-roster > .fi-section-header {
-        flex-wrap: wrap;
-        row-gap: calc(var(--spacing) * 3);
-    }
-
-    .dtr-grid.is-roster > .fi-section-header > .fi-section-header-text-ctn {
-        flex: 1 1 22rem;
-    }
-
-    .dtr-grid.is-roster .dtr-grid-picker .fi-input-wrp:has(select) {
-        inline-size: 16rem;
+    /* The office select wide enough for a long office name, in every grid's toolbar. */
+    .dtr-grid-toolbar-row .dtr-grid-picker .fi-input-wrp:has(select[wire\:model\.live="officeId"]) {
+        inline-size: 14rem;
     }
 
     /* A DTR's dates: grey when not a work date; tinted red when absent, which its badge also says. */

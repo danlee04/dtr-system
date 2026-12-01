@@ -172,11 +172,14 @@ decoration.
   (the dashboard's four columns).
 - **A page, top to bottom** (no breadcrumbs on any page since 2026-12-01, `->breadcrumbs(false)`):
   1. The title, 28px bold, with header actions on the right.
-  2. One section or table per job. A section's filters sit in its header
-     (`afterHeader`), each with a visible label.
-  3. Its search at the top left of the section's content (`filament.grid-search`,
-     `SearchesEmployees`), as a table's search sits at the left of its toolbar; a
-     page's own filter (Without pay only) at the right of the same row.
+  2. One section or table per job.
+  3. A grid page (Duty Roster, Balances, Opening Balances, Monthly Summary, Habitual
+     Tardiness) works like a table (HR, 2026-12-01): its section has no heading or
+     description (the period is in its pickers), and one row on top holds the search
+     at the left (`filament.grid-search`, `SearchesEmployees`) and the pickers at the
+     right (`.dtr-grid-toolbar-row`), each with a visible label; when they do not fit,
+     the pickers drop to their own line, still at the right. What the heading's
+     sentence said is in the note under the grid.
 - **Months are always a dropdown, never a typed month, and list every month of the
   year** plus whatever other months the screen needs (an earlier month with data,
   next month on the Duty Roster), newest first (`MonthOptions::options()`, HR 2026-12-01).

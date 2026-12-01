@@ -3,12 +3,18 @@
     use Filament\Support\Icons\Heroicon;
 @endphp
 <x-filament-panels::page>
-    <x-filament::section
-        class="dtr-grid"
-        :heading="$label"
-        description="Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules."
-    >
-        <x-slot name="afterHeader">
+    <x-filament::section class="dtr-grid">
+        @if ($errors->any())
+            <ul role="alert" class="dtr-grid-errors">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
             <div class="dtr-grid-pickers">
                 <label class="dtr-grid-picker">
                     Year
@@ -31,17 +37,7 @@
                     </x-filament::input.wrapper>
                 </label>
             </div>
-        </x-slot>
-
-        @if ($errors->any())
-            <ul role="alert" class="dtr-grid-errors">
-                @foreach ($errors->all() as $message)
-                    <li>{{ $message }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        @include('filament.grid-search')
+        </div>
 
         @if ($rows !== [])
             <p class="dtr-grid-count">
@@ -92,7 +88,7 @@
             </div>
 
             <p class="dtr-grid-hint dtr-grid-after">
-                Every late counts once: late in the morning and again after lunch is two. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
+                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
             </p>
         @else
             <x-filament::empty-state

@@ -5,13 +5,20 @@
         </p>
     @endif
 
-    <x-filament::section
-        class="dtr-grid"
-        :heading="$asOf !== null ? 'Balances as of '.$asOf->format('M j, Y') : 'Opening balances'"
-        description="Copied once from HR's own records; the system posts every credit after this date."
-    >
-        <x-slot name="afterHeader">
-            <label class="dtr-grid-picker">
+    <x-filament::section class="dtr-grid">
+        @if ($errors->any())
+            <ul role="alert" class="dtr-grid-errors">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
+            <div class="dtr-grid-pickers">
+                <label class="dtr-grid-picker">
                 Office
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="officeId">
@@ -22,17 +29,8 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </label>
-        </x-slot>
-
-        @if ($errors->any())
-            <ul role="alert" class="dtr-grid-errors">
-                @foreach ($errors->all() as $message)
-                    <li>{{ $message }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        @include('filament.grid-search')
+            </div>
+        </div>
 
         @if ($employees->total() > 0)
             <p class="dtr-grid-count">
@@ -120,7 +118,7 @@
                     <x-filament::badge color="warning" wire:dirty>Unsaved changes</x-filament::badge>
                 @endif
                 <span class="dtr-grid-hint">
-                    Days, up to three decimals; leave a cell blank for none. <strong>Taken this year</strong> is the VL and forced leave already used, for the forced-leave rule on Dec 31. Save keeps every page and office, not only the one on screen.
+                    {{ $asOf !== null ? 'Balances as of '.$asOf->format('M j, Y').', copied' : 'Copied' }} once from HR's own records; the system posts every credit after that date. Days, up to three decimals; leave a cell blank for none. <strong>Taken this year</strong> is the VL and forced leave already used, for the forced-leave rule on Dec 31. Save keeps every page and office, not only the one on screen.
                 </span>
             </div>
         @else

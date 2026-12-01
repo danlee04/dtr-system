@@ -1,9 +1,25 @@
 @use('App\Filament\Resources\DtrUploads\Schemas\DtrUploadInfolist')
 <x-filament-panels::page>
-    <x-filament::section class="dtr-grid" :heading="$monthName ?? 'Monthly summary'"
-        description="Late, undertime and absences of permanent and co-terminous staff, from their uploaded DTRs.">
-        <x-slot name="afterHeader">
+    <x-filament::section class="dtr-grid">
+        @if ($errors->any())
+            <ul role="alert" class="dtr-grid-errors">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        @endif
+
+        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        <div class="dtr-grid-toolbar-row">
+            @include('filament.grid-search')
             <div class="dtr-grid-pickers">
+                @if ($monthName !== null)
+                    <label class="dtr-grid-picker">
+                        <x-filament::input.checkbox wire:model.live="withoutPayOnly" />
+                        Without pay only
+                    </label>
+                @endif
+
                 <label class="dtr-grid-picker">
                     Office
                     <x-filament::input.wrapper>
@@ -27,25 +43,6 @@
                     </x-filament::input.wrapper>
                 </label>
             </div>
-        </x-slot>
-
-        @if ($errors->any())
-            <ul role="alert" class="dtr-grid-errors">
-                @foreach ($errors->all() as $message)
-                    <li>{{ $message }}</li>
-                @endforeach
-            </ul>
-        @endif
-
-        {{-- The search at the left, as on every table; Without pay only at the right, out of the header, which a third control squeezes on a tablet. --}}
-        <div class="dtr-grid-toolbar-row">
-            @include('filament.grid-search')
-            @if ($monthName !== null)
-                <label class="dtr-grid-picker">
-                    <x-filament::input.checkbox wire:model.live="withoutPayOnly" />
-                    Without pay only
-                </label>
-            @endif
         </div>
 
         @if ($rows->total() > 0)
@@ -116,7 +113,7 @@
                 class="dtr-grid-after" />
 
             <p class="dtr-grid-hint dtr-grid-after">
-                The equivalent is late and undertime together, as days of leave by the CSC table. A DTR that matched no
+                Late, undertime and absences of permanent and co-terminous staff, from their uploaded DTRs. The equivalent is late and undertime together, as days of leave by the CSC table. A DTR that matched no
                 employee is left out until you choose its employee on DTR Uploads.
             </p>
         @elseif ($monthName === null)
