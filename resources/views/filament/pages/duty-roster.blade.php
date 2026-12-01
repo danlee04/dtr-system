@@ -110,7 +110,7 @@
                             <tr wire:key="roster-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
-                                    <span class="dtr-grid-sub">{{ $employee->itemAndOffice() }}</span>
+                                    <span class="dtr-grid-sub">{{ $employee->office?->name ?? 'No office' }}</span>
                                 </th>
                                 @foreach ($days as $day)
                                     @php($cell = "cells.{$employee->id}.{$day->day}")

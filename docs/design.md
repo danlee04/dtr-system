@@ -316,9 +316,8 @@ grid's own size made them loud).
 | `.dtr-grid-hr` / `.dtr-grid-hr-tag` | A time HR copied in: the time as text, then a blue "HR" tag |
 | `.dtr-grid-printed` | A printed time HR may correct: plain text on a Filament link action, a dotted underline on hover or focus |
 
-- **Names:** surname first ("Dela Cruz, Juan S."). The plantilla item (the employee
-  number until 2026-12-01; blank for job order and contract of service) goes under
-  the name in grey, with the office when every office is listed (`Employee::itemAndOffice()`).
+- **Names:** surname first ("Dela Cruz, Juan S."). In a grid, the office alone goes
+  under the name in grey (HR, 2026-12-01: no plantilla item there).
 - **Values:** numbers are right-aligned. A report shows "—" where there is no value.
 
 ### Inputs and forms
