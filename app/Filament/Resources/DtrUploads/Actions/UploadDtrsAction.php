@@ -48,7 +48,7 @@ class UploadDtrsAction extends Action
                     ->options(fn (): array => self::months())
                     ->default(fn (): string => CarbonImmutable::today()->subMonthNoOverflow()->format('Y-m'))
                     ->selectablePlaceholder(false)
-                    ->helperText('Each DTR must be printed for this month.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Each DTR must be printed for this month.')
                     ->required(),
                 FileUpload::make('files')
                     ->label('DTR files (PDF)')

@@ -282,7 +282,8 @@ class FillDayAction extends Action
                         ->autofocus($slot === $focus)
                         // A printed time can be corrected, not removed.
                         ->required(($printed = $day['row']?->{$slot->value}) !== null)
-                        ->helperText(match (true) {
+                        // Where the time came from, beside the label, not on a line of its own.
+                        ->hint(match (true) {
                             $printed !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
                             $printed !== null => 'Printed',
                             $day['filled']->has($slot->value) => 'By HR',

@@ -12,6 +12,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 
 class DayExceptionForm
@@ -97,7 +98,7 @@ class DayExceptionForm
             TextInput::make('reference_no')
                 ->label('Reference no.')
                 ->maxLength(50)
-                ->helperText('The slip, travel order or gate pass number, if it has one.'),
+                ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'The slip, travel order or gate pass number, if it has one.'),
             TextInput::make('remarks')
                 ->maxLength(255)
                 ->columnSpan(2),

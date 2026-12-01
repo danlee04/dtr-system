@@ -13,6 +13,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 
 class EmployeeForm
 {
@@ -62,7 +63,7 @@ class EmployeeForm
                             ->label('Plantilla item')
                             ->maxLength(50)
                             ->unique()
-                            ->helperText('Blank for job order and contract of service.'),
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Blank for job order and contract of service.'),
                         Select::make('office_id')
                             ->label('Office')
                             ->relationship('office', 'name')
@@ -73,7 +74,7 @@ class EmployeeForm
                             ->options(EmploymentStatus::class)
                             ->required(),
                         TextInput::make('position')
-                            ->helperText('As on the leave form, e.g. Nurse II.')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'As on the leave form, e.g. Nurse II.')
                             ->maxLength(100),
                         // The monthly salary comes from the year's Salary Schedule by these two (HR, 2026-12-01).
                         Select::make('salary_grade')
@@ -92,7 +93,7 @@ class EmployeeForm
                     ->schema([
                         TextInput::make('biometric_id')
                             ->label('Biometric ID')
-                            ->helperText('Its ID on the device. Blank until known.')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Its ID on the device. Blank until known.')
                             ->maxLength(20)
                             ->alphaNum()
                             ->unique(),
@@ -130,6 +131,6 @@ class EmployeeForm
             ->disk(Employee::PHOTO_DISK)
             ->directory(Employee::PHOTO_DIRECTORY)
             ->visibility('private')
-            ->helperText('A JPG, PNG or WebP of up to 10 MB, cropped square.');
+            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'A JPG, PNG or WebP of up to 10 MB, cropped square.');
     }
 }

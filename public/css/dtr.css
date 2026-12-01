@@ -1003,15 +1003,17 @@
     }
 
     /*
-     * "(optional)" beside a form field's label, read with its name, instead of
-     * at the far end of the row where Filament puts what follows a label.
+     * "(optional)" and the (i) for a field's explanation (HR, 2026-12-01) beside its
+     * label, read with its name, instead of at the far end of the row where Filament
+     * puts what follows a label; the same with or without the mark.
      */
-    .fi-fo-field-label-ctn:has(.dtr-field-optional) {
+    .fi-fo-field-label-ctn:has(> .fi-sc) {
         column-gap: calc(var(--spacing) * 1);
     }
 
-    .fi-fo-field-label-ctn > .fi-sc:has(.dtr-field-optional) {
+    .fi-fo-field-label-ctn > .fi-sc {
         flex-grow: 0;
+        column-gap: calc(var(--spacing) * 1.5);
     }
 
     /*

@@ -11,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 
 class HolidayForm
@@ -44,13 +45,13 @@ class HolidayForm
                     ->options(HolidayType::class)
                     ->required()
                     ->live()
-                    ->helperText('Enter non-working days only. A special working day is an ordinary work day.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Enter non-working days only. A special working day is an ordinary work day.'),
                 TimePicker::make('suspension_starts_at')
                     ->label('Suspended from')
                     ->seconds(false)
                     ->format('H:i:s')
                     ->visible(fn (Get $get): bool => $get->enum('type', HolidayType::class) === HolidayType::Suspension)
-                    ->helperText('Leave blank for the whole day. Work before this time is still expected.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Leave blank for the whole day. Work before this time is still expected.'),
             ]);
     }
 }

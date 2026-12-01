@@ -318,7 +318,13 @@ grid's own size made them loud).
 
 ### Inputs and forms
 
-- **Resources:** Filament form fields, with their labels, helper text and rules.
+- **Resources:** Filament form fields, with their labels and rules.
+- **Explanations:** no helper text under a field; it took a line of the form each
+  (HR, 2026-12-01). A field that needs one gets a grey (i) right after its label and
+  "(optional)", its words in a tooltip on hover (`->hintIcon(Heroicon::OutlinedInformationCircle,
+  tooltip: …)`). A short state, such as where a time came from ("Printed 8:14 AM",
+  "By HR"), is a plain `->hint()` in the same place. `configureFields()` draws both,
+  since its "(optional)" takes the place where Filament puts them.
 - **Required and optional:** most fields are required, so no field shows an
   asterisk. A field that may be left blank shows a grey "(optional)" right after
   its label (`.dtr-field-optional`). Both are set once, for every form, in

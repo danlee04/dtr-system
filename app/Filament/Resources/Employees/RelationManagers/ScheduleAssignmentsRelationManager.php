@@ -70,7 +70,7 @@ class ScheduleAssignmentsRelationManager extends RelationManager
                 DatePicker::make('effective_to')
                     ->label('To')
                     ->afterOrEqual('effective_from')
-                    ->helperText('Leave blank while it is still in effect.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Leave blank while it is still in effect.'),
             ]);
     }
 

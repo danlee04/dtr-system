@@ -19,6 +19,7 @@ use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -102,7 +103,7 @@ class LeaveApplicationForm
                 ->columnSpan(2),
             TextInput::make('division_head')
                 ->label('Division Head')
-                ->helperText('Signs 7.B of the form.')
+                ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Signs 7.B of the form.')
                 ->maxLength(255)
                 ->columnSpan(2),
             // Label on top, so the switch lines up with the Division Head beside it.

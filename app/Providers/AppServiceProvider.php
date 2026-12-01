@@ -12,6 +12,7 @@ use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Toggle;
+use Filament\Schemas\Components\Icon;
 use Filament\Schemas\Components\Text;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
@@ -64,15 +65,30 @@ class AppServiceProvider extends ServiceProvider
      * Most fields are required, so none carries an asterisk; a field that may
      * be left blank says "(optional)" beside its label (HR, 2026-11-10). The
      * mark sits outside the label, so validation messages keep the plain name.
+     * The field's own hint and hint icon follow it: this replaces Filament's
+     * after-label, which is where those live (an (i) in place of the helper
+     * text under a field, HR 2026-12-01).
      */
     protected function configureFields(): void
     {
         Field::configureUsing(
             fn (Field $field) => $field
                 ->markAsRequired(false)
-                ->afterLabel(fn (Field $component): ?Text => self::optionalMark($component)),
+                ->afterLabel(fn (Field $component): array => [
+                    ...array_filter([self::optionalMark($component), ...self::hint($component)]),
+                    ...$component->getHintActions(),
+                ]),
             isImportant: true,
         );
+    }
+
+    /** @return list<Text|Icon|null> the field's hint text and hint icon, as Filament shows them */
+    private static function hint(Field $field): array
+    {
+        return [
+            filled($field->getHint()) ? Text::make($field->getHint())->color($field->getHintColor()) : null,
+            filled($field->getHintIcon()) ? Icon::make($field->getHintIcon())->tooltip($field->getHintIconTooltip())->color($field->getHintColor() ?? 'gray') : null,
+        ];
     }
 
     /**

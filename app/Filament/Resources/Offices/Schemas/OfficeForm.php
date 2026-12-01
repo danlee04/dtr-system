@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Offices\Schemas;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 
 class OfficeForm
 {
@@ -20,7 +21,7 @@ class OfficeForm
                     ->unique(),
                 TextInput::make('head_name')
                     ->label('Head of office')
-                    ->helperText('Printed under "In Charge" on Form 48.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Printed under "In Charge" on Form 48.')
                     ->maxLength(255),
                 // Label on top, so the switch lines up with the fields beside it.
                 Toggle::make('is_active')

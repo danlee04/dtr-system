@@ -11,6 +11,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\Rules\Password;
 
@@ -41,7 +42,7 @@ class UserForm
                     ->disabled(fn (?User $record): bool => $record?->is(auth()->user()) ?? false),
                 Select::make('employee_id')
                     ->label('Linked employee')
-                    ->helperText('Required for an Employee account. On an Admin or HR account, it also shows them their own leave.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Required for an Employee account. On an Admin or HR account, it also shows them their own leave.')
                     ->options(fn (?User $record): array => self::employeeOptions($record))
                     ->searchable()
                     ->required(fn (Get $get): bool => self::role($get) === UserRole::Employee)
@@ -52,9 +53,7 @@ class UserForm
                     ->rule(Password::default())
                     ->required(fn (string $operation): bool => $operation === 'create')
                     ->dehydrated(fn (?string $state): bool => filled($state))
-                    ->helperText(fn (string $operation): ?string => $operation === 'edit'
-                        ? 'Leave blank to keep the current password.'
-                        : null),
+                    ->hintIcon(fn (string $operation): ?Heroicon => $operation === 'edit' ? Heroicon::OutlinedInformationCircle : null, tooltip: 'Leave blank to keep the current password.'),
                 // Label on top, so the switch lines up with the fields beside it.
                 Toggle::make('is_active')
                     ->label('Active')

@@ -12,6 +12,7 @@ use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 
 class ScheduleForm
 {
@@ -30,7 +31,7 @@ class ScheduleForm
                     // Checked and saved in capitals: "reg" is REG.
                     ->mutateStateForValidationUsing(self::capitals(...))
                     ->mutateDehydratedStateUsing(self::capitals(...))
-                    ->helperText('Short, because it is typed in the duty roster: REG, CWW, AM, PM, N. OFF is the roster\'s day off.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Short, because it is typed in the duty roster: REG, CWW, AM, PM, N. OFF is the roster\'s day off.'),
                 TextInput::make('name')
                     ->required()
                     ->maxLength(100),
@@ -46,12 +47,12 @@ class ScheduleForm
                             }
                         },
                     ])
-                    ->helperText('Per day of leave: 1 for most schedules, 1.25 for the 4-Day Week (10-hour days). SPL and Wellness always charge 1.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Per day of leave: 1 for most schedules, 1.25 for the 4-Day Week (10-hour days). SPL and Wellness always charge 1.'),
                 CheckboxList::make('work_days')
                     ->options(Schedule::WEEKDAYS)
                     ->columns(7)
                     ->columnSpan(2)
-                    ->helperText('For employees assigned this schedule. A schedule used only in the duty roster needs none.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'For employees assigned this schedule. A schedule used only in the duty roster needs none.'),
                 // Label on top, so the switch lines up with the fields beside it.
                 Toggle::make('is_active')
                     ->label('Active')

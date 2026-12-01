@@ -46,7 +46,7 @@ class AssignScheduleBulkAction extends BulkAction
                 DatePicker::make('effective_to')
                     ->label('To')
                     ->afterOrEqual('effective_from')
-                    ->helperText('Leave blank while it is still in effect.'),
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: 'Leave blank while it is still in effect.'),
             ])
             ->action(function (Collection $records, array $data, ScheduleAssigner $assigner): void {
                 $problems = $assigner->assignAll(
