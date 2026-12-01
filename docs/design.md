@@ -529,9 +529,8 @@ Laid out after a reference HR chose, and the only page with a heading on screen.
   name fields (two by two), a rule between them (`.dtr-form-names`); Employment
   four across; Attendance's three fields, then the Active and Flexitime switches
   stacked in the fourth column, labels beside them (`.dtr-form-switches`). Two
-  across on a tablet, one on a phone. Headings, not cards, each marked with a
-  short amber bar (`.dtr-form-section`), a rule between sections
-  (`.dtr-form-section-divided`).
+  across on a tablet, one on a phone. Headings, not cards, plain (the bar before
+  each went, HR 2026-12-01), a rule between sections (`.dtr-form-section-divided`).
 - **Salary Schedule** (Personnel, 2026-12-01): the entry grid for the DBM's salary
   schedule of a year, `.dtr-grid.is-salary`: SG 1 to 33 down a narrow name column,
   Step 1 to 8 across, each box filling its column so the eight fit 768px; whole

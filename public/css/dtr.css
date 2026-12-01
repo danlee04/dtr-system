@@ -1026,21 +1026,7 @@
         white-space: nowrap;
     }
 
-    /* The employee form: each section's heading marked in amber, a rule between sections. */
-    .dtr-form-section .fi-section-header-heading {
-        display: flex;
-        align-items: center;
-        gap: calc(var(--spacing) * 2.5);
-    }
-
-    .dtr-form-section .fi-section-header-heading::before {
-        content: '';
-        inline-size: calc(var(--spacing) * 1);
-        block-size: 1.125rem;
-        border-radius: 9999px;
-        background-color: var(--primary-500);
-    }
-
+    /* The employee form: a rule between sections; the coloured bar before each heading went (HR, 2026-12-01). */
     .dtr-form-section-divided {
         border-block-start: 1px solid var(--gray-200);
         padding-block-start: calc(var(--spacing) * 6);
