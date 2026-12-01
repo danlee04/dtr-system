@@ -73,23 +73,6 @@
         margin-inline-end: auto;
     }
 
-    /* A list's own filters in its toolbar, right of the search (filament.dtr-uploads.toolbar-filters). */
-    .dtr-toolbar-filters {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: calc(var(--spacing) * 4);
-    }
-
-    .dtr-toolbar-filter {
-        display: flex;
-        align-items: center;
-        gap: calc(var(--spacing) * 2);
-        font-size: var(--text-sm);
-        font-weight: var(--font-weight-medium);
-        white-space: nowrap;
-    }
-
     /*
         No toolbar action showing (none, or bulk actions hidden until rows are picked):
         no empty slot, and no gap, before the search, so it lines up with the table.
@@ -1533,6 +1516,12 @@
         color: var(--grid-muted);
     }
 
+    /* The period the grid shows, first in its count, since its picker sits behind the Filters button. */
+    .dtr-grid-count strong {
+        font-weight: var(--font-weight-semibold);
+        color: var(--gray-950);
+    }
+
     /* As wide as the cells need, so each one sits close to its name. */
     .dtr-grid-wrap {
         width: fit-content;
@@ -1895,10 +1884,46 @@
         inline-size: 100%;
     }
 
-    /* The pickers stay at the right, on the search's line or, when they drop, on their own. */
-    .dtr-grid-toolbar-row > .dtr-grid-pickers {
-        margin-inline-start: auto;
-        justify-content: flex-end;
+
+    /*
+     * A grid page's Filters dropdown (the grid-filters component, HR 2026-12-01), drawn as a
+     * table's: "Filters" and Reset across the top, the fields with labels on top, Apply under them.
+     */
+    .dtr-filters {
+        display: grid;
+        gap: calc(var(--spacing) * 4);
+        padding: calc(var(--spacing) * 6);
+    }
+
+    .dtr-filters-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .dtr-filters-heading {
+        font-size: var(--text-base);
+        line-height: 1.5rem;
+        font-weight: var(--font-weight-semibold);
+        color: var(--gray-950);
+    }
+
+    .dtr-filters-field {
+        display: grid;
+        gap: calc(var(--spacing) * 2);
+    }
+
+    .dtr-filters-label,
+    .dtr-filters-check {
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-medium);
+        color: var(--gray-950);
+    }
+
+    .dtr-filters-check {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--spacing) * 3);
     }
 
     /* The search and a page's own filter in one row, the search at the left, the filter at the right. */
@@ -1915,10 +1940,6 @@
         margin-bottom: 0;
     }
 
-    /* The office select wide enough for a long office name, in every grid's toolbar. */
-    .dtr-grid-toolbar-row .dtr-grid-picker .fi-input-wrp:has(select[wire\:model\.live="officeId"]) {
-        inline-size: 14rem;
-    }
 
     /* A DTR's dates: grey when not a work date; tinted red when absent, which its badge also says. */
     .dtr-grid-table tbody tr.is-off > * {

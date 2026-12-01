@@ -12,14 +12,14 @@
             </ul>
         @endif
 
-        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        {{-- The search at the left, the filters behind one button at the right, as on a table (HR, 2026-12-01). --}}
         <div class="dtr-grid-toolbar-row">
             @include('filament.grid-search')
-            <div class="dtr-grid-pickers">
-                <label class="dtr-grid-picker">
-                    Year
+            <x-grid-filters :count="$filterCount">
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Year</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="year">
+                        <x-filament::input.select wire:model="year">
                             @foreach ($years as $option)
                                 <option value="{{ $option }}">{{ $option }}</option>
                             @endforeach
@@ -27,21 +27,21 @@
                     </x-filament::input.wrapper>
                 </label>
 
-                <label class="dtr-grid-picker">
-                    Half
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Half</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="half">
+                        <x-filament::input.select wire:model="half">
                             <option value="1">January–June</option>
                             <option value="2">July–December</option>
                         </x-filament::input.select>
                     </x-filament::input.wrapper>
                 </label>
-            </div>
+            </x-grid-filters>
         </div>
 
         @if ($rows !== [])
             <p class="dtr-grid-count">
-                {{ count($rows) }} {{ str('employee')->plural(count($rows)) }} late 10 or more times in a month · {{ $habitualCount }} habitual
+                <strong>{{ $label }}</strong> · {{ count($rows) }} {{ str('employee')->plural(count($rows)) }} late 10 or more times in a month · {{ $habitualCount }} habitual
             </p>
 
             <div class="dtr-grid-wrap is-full">

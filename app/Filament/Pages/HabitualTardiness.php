@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\HasGridFilters;
 use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\DtrUpload;
 use App\Services\Attendance\HabitualTardiness as Tardiness;
@@ -22,6 +23,7 @@ use UnitEnum;
  */
 class HabitualTardiness extends Page
 {
+    use HasGridFilters;
     use SearchesEmployees;
 
     protected string $view = 'filament.pages.habitual-tardiness';
@@ -48,9 +50,14 @@ class HabitualTardiness extends Page
     public function mount(): void
     {
         // Last month's half year, as on the summary: IT prints a month's DTRs once the month is over.
+        ['year' => $this->year, 'half' => $this->half] = $this->filterDefaults();
+    }
+
+    protected function filterDefaults(): array
+    {
         $lastMonth = now()->subMonthNoOverflow();
-        $this->year = $lastMonth->year;
-        $this->half = $lastMonth->month <= 6 ? 1 : 2;
+
+        return ['year' => $lastMonth->year, 'half' => $lastMonth->month <= 6 ? 1 : 2];
     }
 
     protected function getHeaderActions(): array
@@ -91,6 +98,7 @@ class HabitualTardiness extends Page
         return [
             // Newest first, back to the first DTR uploaded or the year chosen, whichever is older.
             'years' => range(now()->year, $oldest),
+            'filterCount' => $this->filterCount(),
             'label' => $valid ? Tardiness::label($this->year, $this->half) : 'Habitual tardiness',
             'months' => $valid ? Tardiness::months($this->year, $this->half) : [],
             'rows' => $rows,

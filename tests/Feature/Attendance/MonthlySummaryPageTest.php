@@ -77,6 +77,25 @@ class MonthlySummaryPageTest extends TestCase
             ->assertSee('Ason, Pat');
     }
 
+    public function test_the_filters_wait_for_apply_count_on_the_button_and_reset_to_last_month(): void
+    {
+        // One Filters button, as on a table (HR, 2026-12-01): Apply starts again on page one; Reset puts each back.
+        $this->elevenInNursing();
+
+        Livewire::test(MonthlySummary::class)
+            ->set('perPage', 10)
+            ->call('nextPage')
+            ->set('officeId', $this->nursing->id)
+            ->set('month', '2026-09')
+            ->call('applyFilters')
+            ->assertSet('paginators.page', 1)
+            ->assertViewHas('filterCount', 2)
+            ->call('resetFilters')
+            ->assertSet('officeId', null)
+            ->assertSet('month', '2026-10')
+            ->assertViewHas('filterCount', 0);
+    }
+
     /** Ason to Kson, one more than a page of ten. */
     private function elevenInNursing(): void
     {

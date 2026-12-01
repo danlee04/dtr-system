@@ -9,21 +9,14 @@
             </ul>
         @endif
 
-        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        {{-- The search at the left, the filters behind one button at the right, as on a table (HR, 2026-12-01). --}}
         <div class="dtr-grid-toolbar-row">
             @include('filament.grid-search')
-            <div class="dtr-grid-pickers">
-                @if ($monthName !== null)
-                    <label class="dtr-grid-picker">
-                        <x-filament::input.checkbox wire:model.live="withoutPayOnly" />
-                        Without pay only
-                    </label>
-                @endif
-
-                <label class="dtr-grid-picker">
-                    Office
+            <x-grid-filters :count="$filterCount">
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Office</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="officeId">
+                        <x-filament::input.select wire:model="officeId">
                             <option value="">All offices</option>
                             @foreach ($offices as $id => $name)
                                 <option value="{{ $id }}">{{ $name }}</option>
@@ -32,22 +25,29 @@
                     </x-filament::input.wrapper>
                 </label>
 
-                <label class="dtr-grid-picker">
-                    Month
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Month</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="month">
+                        <x-filament::input.select wire:model="month">
                             @foreach ($months as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </x-filament::input.select>
                     </x-filament::input.wrapper>
                 </label>
-            </div>
+
+                @if ($monthName !== null)
+                    <label class="dtr-filters-check">
+                        <x-filament::input.checkbox wire:model="withoutPayOnly" />
+                        Without pay only
+                    </label>
+                @endif
+            </x-grid-filters>
         </div>
 
         @if ($rows->total() > 0)
             <p class="dtr-grid-count">
-                {{ $rows->total() }} {{ str('employee')->plural($rows->total()) }} who earn leave credits ·
+                <strong>{{ $monthName }}</strong> · {{ $rows->total() }} {{ str('employee')->plural($rows->total()) }} who earn leave credits ·
                 {{ $withDtr }} with a DTR for the month
             </p>
 
@@ -120,9 +120,14 @@
             <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedCalendar" heading="Choose a month"
                 description="The summary covers one calendar month." />
         @else
-            <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup" :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one to summarize'"
+            <x-filament::empty-state :contained="false" :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup" :heading="match (true) {
+                    filled(trim($search)) => 'No one matches “'.trim($search).'”',
+                    $withoutPayOnly => 'No one without pay',
+                    default => 'No one to summarize',
+                }"
                 :description="match (true) {
                     filled(trim($search)) => 'Try part of the last name, or the plantilla item.',
+                    $withoutPayOnly => 'No one went without pay in '.$monthName.'.',
                     filled($officeId) => 'This office has no active employees who earn leave credits.',
                     default => 'No active employee earns leave credits yet.',
                 }" />

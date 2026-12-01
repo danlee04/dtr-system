@@ -14,14 +14,14 @@
             </ul>
         @endif
 
-        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        {{-- The search at the left, the filters behind one button at the right, as on a table (HR, 2026-12-01). --}}
         <div class="dtr-grid-toolbar-row">
             @include('filament.grid-search')
-            <div class="dtr-grid-pickers">
-                <label class="dtr-grid-picker">
-                Office
-                <x-filament::input.wrapper>
-                    <x-filament::input.select wire:model.live="officeId">
+            <x-grid-filters :count="$filterCount">
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Office</span>
+                    <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model="officeId">
                         <option value="">All offices</option>
                         @foreach ($offices as $id => $name)
                             <option value="{{ $id }}">{{ $name }}</option>
@@ -29,7 +29,7 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </label>
-            </div>
+            </x-grid-filters>
         </div>
 
         @if ($employees->total() > 0)

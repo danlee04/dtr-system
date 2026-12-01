@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\EmploymentStatus;
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\HasGridFilters;
 use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
@@ -29,6 +30,7 @@ use UnitEnum;
  */
 class LeaveBalances extends Page
 {
+    use HasGridFilters;
     use SearchesEmployees;
     use WithPagination;
 
@@ -61,14 +63,20 @@ class LeaveBalances extends Page
 
     public function mount(): void
     {
-        $this->month = array_key_first($this->months()) ?? now()->format('Y-m');
+        $this->month = $this->defaultMonth();
+    }
 
-        // Last month, as the other reports open on, when it is one of them.
+    /** Last month, as the other reports open on, when it is one of them. */
+    private function defaultMonth(): string
+    {
         $lastMonth = now()->subMonthNoOverflow()->format('Y-m');
 
-        if (array_key_exists($lastMonth, $this->months())) {
-            $this->month = $lastMonth;
-        }
+        return array_key_exists($lastMonth, $this->months()) ? $lastMonth : (array_key_first($this->months()) ?? now()->format('Y-m'));
+    }
+
+    protected function filterDefaults(): array
+    {
+        return ['officeId' => null, 'month' => $this->defaultMonth()];
     }
 
     /** A new office, month or page size starts again on the first page. */
@@ -129,6 +137,7 @@ class LeaveBalances extends Page
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            'filterCount' => $this->filterCount(),
             'monthName' => $month->format('F Y'),
             'employees' => $employees,
             'figures' => app(LeaveLedger::class)->monthly($employees->getCollection()->modelKeys(), $month),

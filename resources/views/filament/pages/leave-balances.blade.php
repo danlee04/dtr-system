@@ -1,14 +1,14 @@
 @use('App\Enums\LeaveType')
 <x-filament-panels::page>
     <x-filament::section class="dtr-grid">
-        {{-- The search at the left, the pickers at the right, as a table's toolbar (HR, 2026-12-01). --}}
+        {{-- The search at the left, the filters behind one button at the right, as on a table (HR, 2026-12-01). --}}
         <div class="dtr-grid-toolbar-row">
             @include('filament.grid-search')
-            <div class="dtr-grid-pickers">
-                <label class="dtr-grid-picker">
-                    Office
+            <x-grid-filters :count="$filterCount">
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Office</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="officeId">
+                        <x-filament::input.select wire:model="officeId">
                             <option value="">All offices</option>
                             @foreach ($offices as $id => $name)
                                 <option value="{{ $id }}">{{ $name }}</option>
@@ -17,21 +17,21 @@
                     </x-filament::input.wrapper>
                 </label>
 
-                <label class="dtr-grid-picker">
-                    Month
+                <label class="dtr-filters-field">
+                    <span class="dtr-filters-label">Month</span>
                     <x-filament::input.wrapper>
-                        <x-filament::input.select wire:model.live="month">
+                        <x-filament::input.select wire:model="month">
                             @foreach ($this->months() as $value => $label)
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </x-filament::input.select>
                     </x-filament::input.wrapper>
                 </label>
-            </div>
+            </x-grid-filters>
         </div>
 
         @if ($employees->total() > 0)
-            <p class="dtr-grid-count">{{ $employees->total() }} {{ str('employee')->plural($employees->total()) }} who earn leave credits</p>
+            <p class="dtr-grid-count"><strong>{{ $monthName }}</strong> · {{ $employees->total() }} {{ str('employee')->plural($employees->total()) }} who earn leave credits</p>
 
             <div class="dtr-grid-wrap is-full">
                 <table class="dtr-grid-table">

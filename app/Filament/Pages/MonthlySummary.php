@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\HasGridFilters;
 use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Filament\Resources\DtrUploads\Tables\DtrUploadsTable;
 use App\Models\DtrUpload;
@@ -28,6 +29,7 @@ use UnitEnum;
  */
 class MonthlySummary extends Page
 {
+    use HasGridFilters;
     use SearchesEmployees;
     use WithPagination;
 
@@ -65,6 +67,11 @@ class MonthlySummary extends Page
     {
         // IT prints a month's DTRs once the month is over.
         $this->month = now()->subMonthNoOverflow()->format('Y-m');
+    }
+
+    protected function filterDefaults(): array
+    {
+        return ['officeId' => null, 'month' => now()->subMonthNoOverflow()->format('Y-m'), 'withoutPayOnly' => false];
     }
 
     /** A new office, month or page size starts again on the first page. */
@@ -132,6 +139,7 @@ class MonthlySummary extends Page
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            'filterCount' => $this->filterCount(),
             // A dropdown of the year's months, any earlier month with a DTR, and last month (HR, 2026-12-01).
             'months' => MonthOptions::options([...array_keys(DtrUploadsTable::months()), now()->subMonthNoOverflow()->format('Y-m'), $this->month]),
             'monthName' => $month?->format('F Y'),

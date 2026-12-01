@@ -175,11 +175,17 @@ decoration.
   2. One section or table per job.
   3. A grid page (Duty Roster, Balances, Opening Balances, Monthly Summary, Habitual
      Tardiness) works like a table (HR, 2026-12-01): its section has no heading or
-     description (the period is in its pickers), and one row on top holds the search
-     at the left (`filament.grid-search`, `SearchesEmployees`) and the pickers at the
-     right (`.dtr-grid-toolbar-row`), each with a visible label; when they do not fit,
-     the pickers drop to their own line, still at the right. What the heading's
-     sentence said is in the note under the grid.
+     description, and one row on top holds the search at the left
+     (`filament.grid-search`, `SearchesEmployees`) and the filters behind one button at
+     the right. The period leads the count under it ("**November 2026** · 105
+     employees…"); what the heading's sentence said is in the note under the grid.
+- **Filters are always behind one Filters button** (HR, 2026-12-01), as Filament's
+  tables have it, the DTR Uploads list too: a funnel with the number of filters on,
+  opening "Filters" with Reset (red), each field with its label on top, checkboxes
+  last, and Apply filters; nothing changes until Apply. Grid pages draw it with the
+  `x-grid-filters` component and the `HasGridFilters` trait (Reset goes through each
+  property's updated hook, so the roster still refuses a month change with unsaved
+  codes); tables use Filament's own, with its Active filters chips under the toolbar.
 - **Months are always a dropdown, never a typed month, and list every month of the
   year** plus whatever other months the screen needs (an earlier month with data,
   next month on the Duty Roster), newest first (`MonthOptions::options()`, HR 2026-12-01).

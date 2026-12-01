@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\HasGridFilters;
 use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\Office;
@@ -30,6 +31,7 @@ use UnitEnum;
  */
 class DutyRoster extends Page
 {
+    use HasGridFilters;
     use SearchesEmployees;
     use WithPagination;
 
@@ -75,6 +77,11 @@ class DutyRoster extends Page
     {
         $this->month = now()->format('Y-m');
         $this->loadCells();
+    }
+
+    protected function filterDefaults(): array
+    {
+        return ['officeId' => null, 'month' => now()->format('Y-m')];
     }
 
     public function updatedOfficeId(): void
@@ -180,6 +187,7 @@ class DutyRoster extends Page
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            'filterCount' => $this->filterCount(),
             // A dropdown of the year's months, and next month's, since a roster is typed ahead (HR, 2026-12-01).
             'months' => MonthOptions::options([now()->addMonthNoOverflow()->format('Y-m'), $this->loadedMonth]),
             'schedules' => Schedule::query()->where('is_active', true)->orderBy('code')->get(),

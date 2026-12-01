@@ -19,7 +19,6 @@ use Filament\Support\Enums\Alignment;
 use Filament\Support\Enums\Width;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -118,11 +117,7 @@ class DtrUploadsTable
                     ->label('Not final yet')
                     ->query(fn (Builder $query): Builder => $query->whereNull('finalized_at')),
             ])
-            // Shown in the toolbar at the right (filament.dtr-uploads.toolbar-filters), applied as they change.
-            ->filtersLayout(FiltersLayout::Hidden)
-            ->deferFilters(false)
-            // The toolbar already shows them; a row of the same filters under it would say it twice.
-            ->hiddenFilterIndicators()
+            // Filament's Filters dropdown, as on every other list (HR, 2026-12-01); the chips under the toolbar say which are on.
             // A click on the row opens the DTR too.
             ->recordAction('view')
             // Lined up from the left, so View stays in one place whether a row also has Delete or not (a final DTR has none) (HR, 2026-11-20).

@@ -5,7 +5,6 @@ namespace App\Providers\Filament;
 use App\Enums\NavigationGroup;
 use App\Filament\Pages\Auth\ChangePassword;
 use App\Filament\Pages\Dashboard;
-use App\Filament\Resources\DtrUploads\Pages\ListDtrUploads;
 use App\Services\WaitingForHr;
 use Carbon\CarbonImmutable;
 use Filament\Enums\DatabaseNotificationsPosition;
@@ -17,7 +16,6 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Width;
-use Filament\Tables\View\TablesRenderHook;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -53,8 +51,6 @@ class AdminPanelProvider extends PanelProvider
             // Light only (HR, 2026-11-23).
             ->darkMode(false)
             ->renderHook(PanelsRenderHook::SIDEBAR_FOOTER, fn (): View => view('filament.sidebar-user'))
-            // The DTR list's Month and Needs an employee filters, in its toolbar right of the search.
-            ->renderHook(TablesRenderHook::TOOLBAR_SEARCH_AFTER, fn (): View => view('filament.dtr-uploads.toolbar-filters'), scopes: ListDtrUploads::class)
             // The topbar's right side, for staff: what is waiting for HR, New, and the month's main job.
             ->renderHook(PanelsRenderHook::GLOBAL_SEARCH_AFTER, fn (): View|string => auth()->user()?->isStaff()
                 ? view('filament.topbar-actions', app(WaitingForHr::class)->counts(CarbonImmutable::today()))

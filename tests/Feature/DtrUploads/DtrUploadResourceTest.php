@@ -8,7 +8,6 @@ use App\Enums\ExceptionType;
 use App\Enums\LeaveCoverage;
 use App\Enums\LedgerKind;
 use App\Enums\ManualTapReason;
-use App\Filament\Resources\DtrUploads\DtrUploadResource;
 use App\Filament\Resources\DtrUploads\Pages\ListDtrUploads;
 use App\Models\DayException;
 use App\Models\DtrDay;
@@ -199,14 +198,11 @@ class DtrUploadResourceTest extends TestCase
         $october = DtrUpload::factory()->create();
         $september = DtrUpload::factory()->create(['period_start' => '2026-09-01', 'period_end' => '2026-09-30']);
 
-        // The month picker sits in the toolbar and applies as it changes, with no Apply button.
-        $this->get(DtrUploadResource::getUrl('index'))
-            ->assertSee(['wire:model.live="tableFilters.month.value"', 'wire:model.live="tableFilters.needs_employee.isActive"', 'September 2026'], false);
-
+        // The month is in Filament's Filters dropdown, as on every list (HR, 2026-12-01).
         Livewire::test(ListDtrUploads::class)
             ->assertCanSeeTableRecords([$october])
             ->assertCanNotSeeTableRecords([$september])
-            ->set('tableFilters.month.value', '2026-09')
+            ->filterTable('month', '2026-09')
             ->assertCanSeeTableRecords([$september])
             ->assertCanNotSeeTableRecords([$october]);
     }

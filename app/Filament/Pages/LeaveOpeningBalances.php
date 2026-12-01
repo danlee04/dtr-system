@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Enums\LeaveType;
 use App\Enums\NavigationGroup;
+use App\Filament\Pages\Concerns\HasGridFilters;
 use App\Filament\Pages\Concerns\SearchesEmployees;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
@@ -31,6 +32,7 @@ use UnitEnum;
  */
 class LeaveOpeningBalances extends Page
 {
+    use HasGridFilters;
     use SearchesEmployees;
     use WithPagination;
 
@@ -74,6 +76,11 @@ class LeaveOpeningBalances extends Page
     public function mount(): void
     {
         $this->loadRows();
+    }
+
+    protected function filterDefaults(): array
+    {
+        return ['officeId' => null];
     }
 
     public function updatedOfficeId(): void
@@ -216,6 +223,7 @@ class LeaveOpeningBalances extends Page
         return [
             'asOf' => LeavePosting::configuredStart()?->subDay(),
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
+            'filterCount' => $this->filterCount(),
             'employees' => new LengthAwarePaginator($onPage, $employees->count(), $perPage, $page),
             'pageSizes' => self::PAGE_SIZES,
             'columns' => OpeningBalances::COLUMNS,
