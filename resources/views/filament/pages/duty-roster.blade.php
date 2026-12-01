@@ -1,11 +1,19 @@
 <x-filament-panels::page>
     <x-filament::section
-        class="dtr-grid"
+        class="dtr-grid is-roster"
         :heading="$days !== [] ? $days[0]->format('F Y') : 'Duty roster'"
         description="A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule."
     >
         <x-slot name="afterHeader">
             <div class="dtr-grid-pickers">
+                {{-- Finds a row by name or plantilla item; like the office filter, it only hides rows (HR, 2026-12-01). --}}
+                <label class="dtr-grid-picker dtr-grid-search">
+                    <span class="fi-sr-only">Search</span>
+                    <x-filament::input.wrapper :prefix-icon="\Filament\Support\Icons\Heroicon::MagnifyingGlass" inline-prefix>
+                        <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search employee" autocomplete="off" />
+                    </x-filament::input.wrapper>
+                </label>
+
                 <label class="dtr-grid-picker">
                     Office
                     <x-filament::input.wrapper>
@@ -42,21 +50,49 @@
                 heading="Choose a month"
                 description="The roster covers one calendar month, a column for each day."
             />
+        @else
+            {{-- The codes to type: a card each, its hours under it a block a line; it folds away to give the grid room (HR, 2026-12-01). --}}
+            <details class="dtr-roster-legend" open>
+                <summary>
+                    <x-filament::icon :icon="\Filament\Support\Icons\Heroicon::ChevronDown" class="dtr-roster-legend-chevron" />
+                    Schedule codes <span class="dtr-grid-sub">{{ $schedules->count() + 2 }}</span>
+                </summary>
+            <ul class="dtr-roster-codes" aria-label="Schedule codes">
+                @foreach ($schedules as $schedule)
+                    <li class="dtr-roster-code">
+                        <span class="dtr-roster-code-name">{{ $schedule->code }}</span>
+                        <span class="dtr-roster-code-hours">
+                            @foreach (explode(', ', $schedule->hours) as $block)
+                                <span>{{ $block }}</span>
+                            @endforeach
+                        </span>
+                    </li>
+                @endforeach
+                <li class="dtr-roster-code is-off">
+                    <span class="dtr-roster-code-name">OFF</span>
+                    <span class="dtr-roster-code-hours"><span>Day off</span></span>
+                </li>
+                <li class="dtr-roster-code is-blank">
+                    <span class="dtr-roster-code-name">Blank</span>
+                    <span class="dtr-roster-code-hours"><span>Their fixed schedule</span></span>
+                </li>
+            </ul>
+            </details>
+        @endif
+
+        @if ($days === [])
         @elseif ($employees->total() === 0)
             <x-filament::empty-state
                 :contained="false"
                 :icon="\Filament\Support\Icons\Heroicon::OutlinedUserGroup"
-                heading="No one to roster"
-                :description="filled($officeId) ? 'This office has no active employees.' : 'There are no active employees yet.'"
+                :heading="filled(trim($search)) ? 'No one matches “'.trim($search).'”' : 'No one to roster'"
+                :description="match (true) {
+                    filled(trim($search)) => 'Try part of the last name, or the plantilla item.',
+                    filled($officeId) => 'This office has no active employees.',
+                    default => 'There are no active employees yet.',
+                }"
             />
         @else
-            <p class="dtr-grid-legend">
-                @foreach ($schedules as $schedule)
-                    <span><strong>{{ $schedule->code }}</strong>{{ $schedule->hours }}</span>
-                @endforeach
-                <span><strong>OFF</strong>day off</span>
-                <span><strong>blank</strong>the employee's fixed schedule</span>
-            </p>
 
             <div class="dtr-grid-wrap is-full">
                 <table class="dtr-grid-table is-dense is-centered">

@@ -75,6 +75,24 @@ class DutyRosterPageTest extends TestCase
         $this->assertSame($maria->id, RosterEntry::sole()->employee_id);
     }
 
+    public function test_the_search_finds_an_employee_by_name_and_keeps_what_was_typed_for_others(): void
+    {
+        // A search bar beside the office filter (HR, 2026-12-01); like the filter, it only hides rows.
+        $maria = $this->mariaInPharmacy();
+
+        Livewire::test(DutyRoster::class)
+            ->set('month', '2026-11')
+            ->set("cells.{$this->juan->id}.3", 'N')
+            ->set('search', 'santos, mar')
+            ->assertSee('Santos, Maria')
+            ->assertDontSee('Dela Cruz, Juan S.')
+            ->assertSee('1 unsaved change')
+            ->set('search', 'nobody')
+            ->assertSee('No one matches');
+
+        $this->assertNotNull($maria);
+    }
+
     public function test_saving_the_grid_writes_the_roster(): void
     {
         Livewire::test(DutyRoster::class)

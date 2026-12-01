@@ -1811,6 +1811,107 @@
         color: var(--gray-950);
     }
 
+    /*
+     * The duty roster's codes (HR, 2026-12-01): a card each, the code bold in blue, its
+     * hours under it a block a line, as many across as fit; OFF grey, Blank dashed.
+     */
+    .dtr-roster-legend {
+        margin-bottom: calc(var(--spacing) * 4);
+    }
+
+    .dtr-roster-legend > summary {
+        display: flex;
+        align-items: center;
+        gap: calc(var(--spacing) * 2);
+        inline-size: fit-content;
+        margin-bottom: calc(var(--spacing) * 2);
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-semibold);
+        cursor: pointer;
+    }
+
+    .dtr-roster-legend > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .dtr-roster-legend-chevron {
+        inline-size: calc(var(--spacing) * 4);
+        block-size: calc(var(--spacing) * 4);
+        color: var(--gray-500);
+        transition: transform 150ms ease;
+    }
+
+    .dtr-roster-legend:not([open]) .dtr-roster-legend-chevron {
+        transform: rotate(-90deg);
+    }
+
+    .dtr-roster-codes {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+        gap: calc(var(--spacing) * 1.5);
+    }
+
+    .dtr-roster-code {
+        display: flex;
+        flex-direction: column;
+        gap: calc(var(--spacing) * 0.25);
+        padding: calc(var(--spacing) * 1.5) calc(var(--spacing) * 2.5);
+        border-radius: 0.75rem;
+        background-color: var(--primary-50);
+        box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-600) 15%, transparent);
+    }
+
+    .dtr-roster-code-name {
+        font-size: var(--text-sm);
+        font-weight: var(--font-weight-bold);
+        color: var(--primary-700);
+    }
+
+    .dtr-roster-code-hours {
+        display: flex;
+        flex-direction: column;
+        font-size: var(--text-xs);
+        line-height: 1.4;
+        color: var(--gray-600);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dtr-roster-code.is-off {
+        background-color: var(--gray-50);
+        box-shadow: inset 0 0 0 1px var(--dtr-line);
+    }
+
+    .dtr-roster-code.is-off .dtr-roster-code-name,
+    .dtr-roster-code.is-blank .dtr-roster-code-name {
+        color: var(--gray-700);
+    }
+
+    .dtr-roster-code.is-blank {
+        background-color: transparent;
+        box-shadow: none;
+        outline: 1px dashed var(--gray-300);
+        outline-offset: -1px;
+    }
+
+    /* The roster's search, first among its pickers, wide enough for a name. */
+    .dtr-grid-search {
+        inline-size: 14rem;
+    }
+
+    /* The roster's heading keeps its width; its three pickers go under it when they do not fit beside it. */
+    .dtr-grid.is-roster > .fi-section-header {
+        flex-wrap: wrap;
+        row-gap: calc(var(--spacing) * 3);
+    }
+
+    .dtr-grid.is-roster > .fi-section-header > .fi-section-header-text-ctn {
+        flex: 1 1 22rem;
+    }
+
+    .dtr-grid.is-roster .dtr-grid-picker .fi-input-wrp:has(select) {
+        inline-size: 16rem;
+    }
+
     /* A DTR's dates: grey when not a work date; tinted red when absent, which its badge also says. */
     .dtr-grid-table tbody tr.is-off > * {
         background-color: var(--grid-weekend);

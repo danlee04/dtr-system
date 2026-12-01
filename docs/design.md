@@ -711,7 +711,12 @@ Intentional exceptions:
 
 - **Duty Roster** scrolls sideways at every width up to 1536px: 31 day boxes
   cannot shrink below a usable size. The names stay fixed. A half-month view
-  would fit, if the page stays.
+  would fit, if the page stays. Its header (2026-12-01): the month and its
+  sentence keep their width, with Search employee (name or plantilla item; like the
+  office filter it only hides rows), Office and Month under them when they do not
+  fit beside them (`.dtr-grid.is-roster`). Above the grid, "Schedule codes", folded
+  open by a chevron: a card per code (`.dtr-roster-code`), the code bold in blue and
+  its hours under it a block a line; OFF grey, Blank dashed.
 
 - **Paper documents** (the HRM-07 leave form) use raw hex and Arial: they are
   printed forms, not screens.
