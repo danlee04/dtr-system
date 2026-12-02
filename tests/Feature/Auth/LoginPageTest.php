@@ -89,6 +89,31 @@ class LoginPageTest extends TestCase
         $this->assertTrue(Cookie::queued(Login::EMAIL_COOKIE)->isCleared());
     }
 
+    public function test_signed_in_pages_sign_out_after_thirty_idle_minutes_with_a_warning(): void
+    {
+        // Everyone, Remember me or not, after a minute's warning (HR, 2026-12-02).
+        $this->actingAs(User::factory()->create())
+            ->get('/')
+            ->assertSeeHtml('id="dtr-idle"')
+            ->assertSee(['Stay signed in', 'const idleMs = 30 * 60 * 1000;', 'const warnMs = 60 * 1000;'])
+            ->assertSee(filament()->getLogoutUrl(), false);
+    }
+
+    public function test_the_sign_in_page_starts_the_idle_clock_afresh(): void
+    {
+        // The last activity of a past session must not sign the next one out at once.
+        $this->get('/login')
+            ->assertDontSeeHtml('id="dtr-idle"')
+            ->assertSee("localStorage.removeItem('dtr-last-activity')", false);
+    }
+
+    public function test_the_sign_in_page_says_why_after_an_idle_sign_out(): void
+    {
+        Livewire::withQueryParams(['idle' => 1])
+            ->test(Login::class)
+            ->assertNotified('Signed out after 30 minutes without activity');
+    }
+
     public function test_the_sign_in_form_offers_nothing_the_app_does_not_have(): void
     {
         // One login, email and password (no sign up, no other accounts, no password reset by email).

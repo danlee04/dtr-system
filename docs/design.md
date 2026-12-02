@@ -151,6 +151,12 @@ decoration.
     DTR and leave, in one place"). Under 1024px the panel is hidden and the card, 28rem
     wide, holds the form alone. No sign up, other accounts or password reset: the app
     has none.
+  - **Idle sign-out** (HR, 2026-12-02; `filament.idle-logout`): after 30 minutes with no
+    click, key, scroll or touch in any tab, everyone is signed out, Remember me or not. A
+    minute before, the browser's own modal dialog: a white card, 16px corners, in the
+    middle of the screen dimmed to 50%, "Still there?", the seconds left, and Stay signed
+    in (focused). Any activity closes it. The sign-in page then says "Signed out after 30
+    minutes without activity".
   - **Sidebar:** 16rem wide, down the screen's whole left edge in a navy gradient
     (HR's reference, 2026-11-23; a white card set 8px in before), with white words
     and solid icons, headings in 14px, and a bright blue gradient pill

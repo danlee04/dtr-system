@@ -3151,3 +3151,45 @@
             text-wrap: pretty;
         }
     }
+
+/* ==== The idle warning (filament.idle-logout; HR, 2026-12-02) ====
+    A minute before an idle sign-out: a small white card in the middle of a dimmed screen,
+    the browser's own modal dialog (focus moves to Stay signed in, Escape closes it).
+*/
+
+    .dtr-idle {
+        /* Filament's reset takes away the dialog's own centring. */
+        margin: auto;
+        width: calc(100% - var(--spacing) * 8);
+        max-width: 24rem;
+        padding: calc(var(--spacing) * 6);
+        border: 0;
+        border-radius: 1rem;
+        background-color: var(--color-white);
+        box-shadow: 0 24px 56px -24px color-mix(in oklab, var(--gray-950) 45%, transparent);
+    }
+
+    /* A literal colour: older browsers do not pass the page's variables to ::backdrop. */
+    .dtr-idle::backdrop {
+        background-color: rgb(9 9 11 / 0.5);
+    }
+
+    .dtr-idle-heading {
+        font-size: var(--text-lg);
+        line-height: var(--text-lg--line-height);
+        font-weight: var(--font-weight-semibold);
+        color: var(--gray-950);
+    }
+
+    .dtr-idle-text {
+        margin-top: calc(var(--spacing) * 2);
+        font-size: var(--text-sm);
+        line-height: var(--text-sm--line-height);
+        color: var(--gray-600);
+    }
+
+    .dtr-idle-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: calc(var(--spacing) * 5);
+    }

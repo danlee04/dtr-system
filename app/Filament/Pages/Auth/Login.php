@@ -5,6 +5,7 @@ namespace App\Filament\Pages\Auth;
 use Filament\Auth\Http\Responses\Contracts\LoginResponse;
 use Filament\Auth\Pages\Login as BaseLogin;
 use Filament\Forms\Components\TextInput;
+use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Component;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Support\Facades\Cookie;
@@ -23,9 +24,19 @@ class Login extends BaseLogin
     /** The browser's cookie for the email; encrypted, like every cookie of the app. */
     public const string EMAIL_COOKIE = 'dtr_sign_in_email';
 
+    /** Minutes without activity before a signed-in page signs out (filament.idle-logout; HR, 2026-12-02). */
+    public const int IDLE_MINUTES = 30;
+
     public function mount(): void
     {
         parent::mount();
+
+        if (request()->boolean('idle')) {
+            Notification::make()
+                ->title('Signed out after '.self::IDLE_MINUTES.' minutes without activity')
+                ->info()
+                ->send();
+        }
 
         $email = $this->rememberedEmail();
 

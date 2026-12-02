@@ -68,6 +68,8 @@ class AdminPanelProvider extends PanelProvider
             ->login(Login::class)
             // The sign-in page's welcome panel, right of the form (HR's reference, 2026-12-01).
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_END, fn (): View => view('filament.auth.login-aside'), scopes: Login::class)
+            // Signs out after 30 idle minutes, with a minute's warning (HR, 2026-12-02).
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.idle-logout'))
             ->profile(ChangePassword::class, isSimple: false)
             ->colors([
                 'primary' => Color::Blue,
