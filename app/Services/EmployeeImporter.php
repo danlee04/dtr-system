@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\EmploymentStatus;
 use App\Models\Employee;
 use App\Models\Office;
+use App\Models\SalarySchedule;
 use DateTimeImmutable;
 use Illuminate\Support\Facades\DB;
 use SplFileObject;
@@ -36,6 +37,19 @@ class EmployeeImporter
         'employment_status',
         'biometric_id',
         'date_hired',
+        'salary_grade',
+        'salary_step',
+    ];
+
+    /**
+     * Columns a file may leave out: added after HR's first files were made
+     * (2026-12-02), so those still import.
+     *
+     * @var list<string>
+     */
+    private const OPTIONAL_COLUMNS = [
+        'salary_grade',
+        'salary_step',
     ];
 
     /** @var list<string> */
@@ -53,6 +67,8 @@ class EmployeeImporter
         'suffix',
         'biometric_id',
         'date_hired',
+        'salary_grade',
+        'salary_step',
     ];
 
     /** @var array<string, int> */
@@ -173,6 +189,8 @@ class EmployeeImporter
             'date_hired' => $row['date_hired'] === ''
                 ? ''
                 : $this->parseDate($row['date_hired'])?->format('Y-m-d'),
+            'salary_grade' => $row['salary_grade'] === '' ? '' : (int) $row['salary_grade'],
+            'salary_step' => $row['salary_step'] === '' ? '' : (int) $row['salary_step'],
         ];
 
         foreach (self::OPTIONAL as $column) {
@@ -246,6 +264,17 @@ class EmployeeImporter
             $errors[] = "date_hired \"{$row['date_hired']}\" is not a date. Use YYYY-MM-DD.";
         }
 
+        foreach (['salary_grade' => SalarySchedule::GRADES, 'salary_step' => SalarySchedule::STEPS] as $column => $max) {
+            if ($row[$column] !== '' && ! $this->isWholeNumberUpTo($row[$column], $max)) {
+                $errors[] = "{$column} \"{$row[$column]}\" is not a whole number from 1 to {$max}.";
+            }
+        }
+
+        // As on the employee form: a step means nothing without its grade.
+        if ($row['salary_step'] !== '' && $row['salary_grade'] === '') {
+            $errors[] = 'salary_step needs a salary_grade on the same row.';
+        }
+
         return $errors;
     }
 
@@ -256,7 +285,7 @@ class EmployeeImporter
     private function headerErrors(array $header): array
     {
         $named = array_values(array_filter($header, fn (string $heading): bool => $heading !== ''));
-        $missing = array_diff(self::COLUMNS, $named);
+        $missing = array_diff(self::COLUMNS, $named, self::OPTIONAL_COLUMNS);
         $unknown = array_diff($named, self::COLUMNS);
         $errors = [];
 
@@ -378,6 +407,11 @@ class EmployeeImporter
             ->pluck('id', 'name')
             ->mapWithKeys(fn (int $id, string $name): array => [mb_strtolower($name) => $id])
             ->all();
+    }
+
+    private function isWholeNumberUpTo(string $value, int $max): bool
+    {
+        return ctype_digit($value) && (int) $value >= 1 && (int) $value <= $max;
     }
 
     private function parseDate(string $value): ?DateTimeImmutable

@@ -113,6 +113,42 @@ class EmployeeImporterTest extends TestCase
         $this->assertSame('0042', $employee->fresh()->biometric_id);
     }
 
+    public function test_salary_grade_and_step_come_in_with_the_file(): void
+    {
+        // Two optional columns (HR, 2026-12-02): files without them, as every test above, still import.
+        $kept = Employee::factory()->create(['plantilla_item' => '2020-0007', 'salary_grade' => 7, 'salary_step' => 1]);
+
+        $result = $this->import(
+            self::HEADER.',salary_grade,salary_step',
+            '2019-0042,Dela Cruz,Juan,,,Nursing Service,Permanent,,,11,2',
+            '2020-0007,Reyes,Ana,,,Nursing Service,Permanent,,,,',
+        );
+
+        $this->assertTrue($result->isSuccessful(), implode("\n", $result->errors));
+        $juan = Employee::firstWhere('plantilla_item', '2019-0042');
+        $this->assertSame([11, 2], [$juan->salary_grade, $juan->salary_step]);
+        // A blank cell keeps the grade and step already set.
+        $this->assertSame([7, 1], [$kept->fresh()->salary_grade, $kept->fresh()->salary_step]);
+    }
+
+    public function test_a_salary_grade_or_step_off_the_schedule_is_refused(): void
+    {
+        $result = $this->import(
+            self::HEADER.',salary_grade,salary_step',
+            '2019-0042,Dela Cruz,Juan,,,Nursing Service,Permanent,,,34,1',
+            '2019-0043,Cruz,Ana,,,Nursing Service,Permanent,,,SG 11,9',
+            '2019-0044,Abad,Ben,,,Nursing Service,Permanent,,,,3',
+        );
+
+        $this->assertSame([
+            'Row 2: salary_grade "34" is not a whole number from 1 to 33.',
+            'Row 3: salary_grade "SG 11" is not a whole number from 1 to 33.',
+            'Row 3: salary_step "9" is not a whole number from 1 to 8.',
+            'Row 4: salary_step needs a salary_grade on the same row.',
+        ], $result->errors);
+        $this->assertSame(0, Employee::count());
+    }
+
     public function test_the_same_plantilla_item_twice_is_refused(): void
     {
         $result = $this->import(
