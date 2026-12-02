@@ -115,6 +115,76 @@ class ScheduleResourceTest extends TestCase
         $this->assertSame('24H', Schedule::sole()->code);
     }
 
+    public function test_a_4_pm_to_8_am_duty_covers_two_days(): void
+    {
+        // Typed on Nov 2 in the duty roster, it takes Nov 3 too (HR, 2026-12-02).
+        Livewire::test(ListSchedules::class)->mountAction('create')
+            ->fillForm($this->regular([
+                'code' => '16H',
+                'name' => '4 PM to 8 AM',
+                'work_days' => [],
+                'block1_in' => '16:00',
+                'block1_out' => '08:00',
+                'block2_in' => null,
+                'block2_out' => null,
+                'days_covered' => 2,
+            ]))
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(2, Schedule::sole()->days_covered);
+    }
+
+    public function test_two_days_needs_hours_that_end_on_the_next_day(): void
+    {
+        Livewire::test(ListSchedules::class)->mountAction('create')
+            ->fillForm($this->regular(['days_covered' => 2]))
+            ->callMountedAction()
+            ->assertHasFormErrors(['days_covered']);
+
+        $this->assertSame(0, Schedule::count());
+    }
+
+    public function test_a_schedule_covers_one_day_unless_set(): void
+    {
+        Livewire::test(ListSchedules::class)->mountAction('create')
+            ->fillForm($this->regular())
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(1, Schedule::sole()->days_covered);
+    }
+
+    public function test_an_assigned_schedule_cannot_become_two_days(): void
+    {
+        // Every assigned day would make the next one part of a duty, past DTRs included.
+        $night = Schedule::factory()->create(['block1_in' => '16:00', 'block1_out' => '08:00', 'block2_in' => null, 'block2_out' => null]);
+        ScheduleAssignment::factory()->for($night)->create();
+
+        Livewire::test(ListSchedules::class)->mountAction(TestAction::make('edit')->table($night))
+            ->fillForm(['days_covered' => 2])
+            ->callMountedAction()
+            ->assertHasFormErrors(['days_covered']);
+
+        $this->assertSame(1, $night->fresh()->days_covered);
+    }
+
+    public function test_a_two_day_schedule_is_not_offered_for_a_fixed_assignment(): void
+    {
+        $twoDay = Schedule::factory()->create([
+            'code' => '16H',
+            'block1_in' => '16:00',
+            'block1_out' => '08:00',
+            'block2_in' => null,
+            'block2_out' => null,
+            'days_covered' => 2,
+        ]);
+
+        $this->assertArrayNotHasKey($twoDay->id, Schedule::assignableOptions());
+        // Still listed for an assignment that already has it, so that one can be edited.
+        $this->assertArrayHasKey($twoDay->id, Schedule::assignableOptions($twoDay->id));
+    }
+
     public function test_a_first_in_and_a_second_out_alone_make_one_block(): void
     {
         // Typed as first in and last out, with no break between (HR, 2026-11-24): saved as one block.

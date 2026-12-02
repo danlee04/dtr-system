@@ -124,7 +124,8 @@ final class DtrCalculator
         return [
             'roster' => RosterEntry::query()
                 ->whereIn('employee_id', $employeeIds)
-                ->whereDate('date', '>=', $before)
+                // A day earlier still: a two-day duty on it takes $before (ScheduleResolver).
+                ->whereDate('date', '>=', $before->subDay())
                 ->whereDate('date', '<=', $after)
                 ->with('schedule')
                 ->get()

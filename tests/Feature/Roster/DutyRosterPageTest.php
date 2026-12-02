@@ -144,4 +144,60 @@ class DutyRosterPageTest extends TestCase
             ->call('nextPage')
             ->assertSee('Json, Pat');
     }
+
+    public function test_the_day_after_a_two_day_code_is_locked(): void
+    {
+        $this->sixteen();
+
+        Livewire::test(DutyRoster::class)
+            ->set('month', '2026-11')
+            ->assertDontSeeHtml('placeholder="↳"')
+            ->set("cells.{$this->juan->id}.2", '16h')
+            ->assertSeeHtml('placeholder="↳"')
+            ->assertSee('Part of the 4:00 PM – 8:00 AM duty on Nov 2')
+            // Read out too, as the locked box cannot take focus to show its tooltip.
+            ->assertSeeHtml('aria-label="Dela Cruz, Juan S., Nov 3, part of the 4:00 PM – 8:00 AM duty on Nov 2"');
+    }
+
+    public function test_erasing_a_two_day_code_unlocks_the_next_day(): void
+    {
+        $this->sixteen();
+
+        Livewire::test(DutyRoster::class)
+            ->set('month', '2026-11')
+            ->set("cells.{$this->juan->id}.2", '16H')
+            ->set("cells.{$this->juan->id}.2", '')
+            ->assertDontSeeHtml('placeholder="↳"');
+    }
+
+    public function test_the_first_of_the_month_is_locked_by_a_duty_on_the_last_day_before(): void
+    {
+        RosterEntry::factory()->for($this->juan)->create(['date' => '2026-10-31', 'schedule_id' => $this->sixteen()->id]);
+
+        Livewire::test(DutyRoster::class)
+            ->set('month', '2026-11')
+            ->assertSee('Part of the 4:00 PM – 8:00 AM duty on Oct 31');
+    }
+
+    public function test_the_legend_marks_a_two_day_code(): void
+    {
+        $this->sixteen();
+
+        Livewire::test(DutyRoster::class)
+            ->set('month', '2026-11')
+            ->assertSeeHtml('<span>2 days</span>');
+    }
+
+    /** 4 PM to 8 AM, which takes the next day too (HR, 2026-12-02). */
+    private function sixteen(): Schedule
+    {
+        return Schedule::factory()->rosterOnly()->create([
+            'code' => '16H',
+            'block1_in' => '16:00',
+            'block1_out' => '08:00',
+            'block2_in' => null,
+            'block2_out' => null,
+            'days_covered' => 2,
+        ]);
+    }
 }

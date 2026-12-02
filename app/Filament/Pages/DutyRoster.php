@@ -184,6 +184,7 @@ class DutyRoster extends Page
             ->values();
         $perPage = in_array($this->perPage, self::PAGE_SIZES, true) ? $this->perPage : 25;
         $page = $this->getPage();
+        $roster = app(Roster::class);
 
         return [
             'offices' => Office::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id'),
@@ -191,6 +192,9 @@ class DutyRoster extends Page
             // A dropdown of the year's months, and next month's, since a roster is typed ahead (HR, 2026-12-01).
             'months' => MonthOptions::options([now()->addMonthNoOverflow()->format('Y-m'), $this->loadedMonth]),
             'schedules' => Schedule::query()->where('is_active', true)->orderBy('code')->get(),
+            // The day after one of these is part of its duty, locked (HR, 2026-12-02); day 1 by a duty on the month before's last day.
+            'twoDayCodes' => $roster->twoDayCodes(),
+            'carriedIn' => $month !== null ? $roster->carriedIn(null, $month) : [],
             'employees' => new LengthAwarePaginator($employees->forPage($page, $perPage)->values(), $employees->count(), $perPage, $page),
             'pageSizes' => self::PAGE_SIZES,
             'unsaved' => $this->unsavedCells(),

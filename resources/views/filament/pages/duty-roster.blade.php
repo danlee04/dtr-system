@@ -59,6 +59,9 @@
                             @foreach (explode(', ', $schedule->hours) as $block)
                                 <span>{{ $block }}</span>
                             @endforeach
+                            @if ($schedule->days_covered === 2)
+                                <span>2 days</span>
+                            @endif
                         </span>
                     </li>
                 @endforeach
@@ -91,7 +94,7 @@
             <p class="dtr-grid-count"><strong>{{ $days[0]->format('F Y') }}</strong> · {{ $employees->total() }} {{ str('employee')->plural($employees->total()) }}</p>
 
             <div class="dtr-grid-wrap is-full">
-                <table class="dtr-grid-table is-dense is-centered">
+                <table class="dtr-grid-table is-dense is-centered" data-dtr-two-day="{{ json_encode((object) $twoDayCodes) }}">
                     <thead>
                         <tr>
                             <th scope="col" class="dtr-grid-name">Employee</th>
@@ -105,23 +108,41 @@
                     </thead>
                     <tbody>
                         @foreach ($employees as $employee)
+                            {{-- The code before each day, as typed: a two-day code locks the day after it, which then locks nothing. --}}
+                            @php
+                                $previous = $carriedIn[$employee->id] ?? '';
+                            @endphp
                             <tr wire:key="roster-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
                                     <span class="dtr-grid-sub">{{ $employee->office?->name ?? 'No office' }}</span>
                                 </th>
                                 @foreach ($days as $day)
-                                    @php($cell = "cells.{$employee->id}.{$day->day}")
+                                    @php
+                                        $cell = "cells.{$employee->id}.{$day->day}";
+                                        $coveredBy = $twoDayCodes[$previous] ?? null;
+                                        $typed = $cells[$employee->id][$day->day] ?? '';
+                                        $previous = $coveredBy === null && is_scalar($typed) ? mb_strtoupper(trim((string) $typed)) : '';
+                                    @endphp
                                     <td @class(['dtr-grid-weekend' => $day->isWeekend()])>
                                         <div @class(['fi-input-wrp', 'fi-invalid' => $errors->has($cell)])>
                                             <div class="fi-input-wrp-content-ctn">
                                                 <input
                                                     wire:model="{{ $cell }}"
                                                     wire:dirty.class="dtr-grid-changed"
-                                                    @class(['fi-input dtr-grid-input is-code', 'dtr-grid-changed' => isset($unsaved["{$employee->id}.{$day->day}"])])
+                                                    @class(['fi-input dtr-grid-input is-code', 'dtr-grid-changed' => isset($unsaved["{$employee->id}.{$day->day}"]), 'is-covered' => $coveredBy !== null])
                                                     autocomplete="off"
                                                     maxlength="10"
-                                                    aria-label="{{ $employee->full_name }}, {{ $day->format('M j') }}"
+                                                    aria-label="{{ $employee->full_name }}, {{ $day->format('M j') }}{{ $coveredBy !== null ? ', part of the '.$coveredBy.' duty on '.$day->subDay()->format('M j') : '' }}"
+                                                    data-dtr-roster-cell
+                                                    data-dtr-label="{{ $employee->full_name }}, {{ $day->format('M j') }}"
+                                                    data-dtr-date="{{ $day->format('M j') }}"
+                                                    @if ($coveredBy !== null)
+                                                        disabled
+                                                        data-dtr-covered
+                                                        placeholder="↳"
+                                                        title="Part of the {{ $coveredBy }} duty on {{ $day->subDay()->format('M j') }}"
+                                                    @endif
                                                 />
                                             </div>
                                         </div>
@@ -148,8 +169,71 @@
                 @else
                     <x-filament::badge color="warning" wire:dirty>Unsaved changes</x-filament::badge>
                 @endif
-                <span class="dtr-grid-hint">A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule. Type a code from the list above, or OFF for a day off. Save keeps every page and office, not only the one on screen.</span>
+                <span class="dtr-grid-hint">A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule. Type a code from the list above, or OFF for a day off. A code marked 2 days takes the next day too, which is locked. Save keeps every page and office, not only the one on screen.</span>
             </div>
+
+            {{--
+                Locks the day after a two-day code the moment it is typed, and unlocks it when the code is
+                erased, without waiting for the server, which draws the same lock on every render. A
+                locked day is emptied, as Save would leave it blank anyway (HR, 2026-12-02), and gets
+                back what it held if the code is erased again before a save, so a slip loses nothing.
+            --}}
+            <script>
+                (() => {
+                    if (window.dtrRosterLock) return;
+                    window.dtrRosterLock = true;
+
+                    const codeOf = (input) => input.value.trim().toUpperCase();
+
+                    // Emptied while still enabled, so every browser passes the blank to wire:model.
+                    const lock = (cell, reason) => {
+                        if (cell.value !== '') {
+                            cell.dataset.dtrWas = cell.value;
+                            cell.value = '';
+                            cell.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+
+                        cell.disabled = true;
+                        cell.dataset.dtrCovered = '';
+                        cell.classList.add('is-covered');
+                        cell.placeholder = '↳';
+                        cell.title = `Part of the ${reason}`;
+                        cell.setAttribute('aria-label', `${cell.dataset.dtrLabel}, part of the ${reason}`);
+                    };
+
+                    const unlock = (cell) => {
+                        cell.disabled = false;
+                        delete cell.dataset.dtrCovered;
+                        cell.classList.remove('is-covered');
+                        cell.placeholder = '';
+                        cell.removeAttribute('title');
+                        cell.setAttribute('aria-label', cell.dataset.dtrLabel);
+
+                        if ('dtrWas' in cell.dataset) {
+                            cell.value = cell.dataset.dtrWas;
+                            delete cell.dataset.dtrWas;
+                            cell.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                    };
+
+                    document.addEventListener('input', (event) => {
+                        const input = event.target.closest?.('[data-dtr-roster-cell]');
+                        const table = input?.closest('[data-dtr-two-day]');
+                        const next = input?.closest('td')?.nextElementSibling?.querySelector('[data-dtr-roster-cell]');
+
+                        if (! table || ! next) return;
+
+                        const twoDay = JSON.parse(table.dataset.dtrTwoDay);
+                        const code = codeOf(input);
+
+                        if (Object.hasOwn(twoDay, code)) {
+                            lock(next, `${twoDay[code]} duty on ${input.dataset.dtrDate}`);
+                        } else if (next.hasAttribute('data-dtr-covered')) {
+                            unlock(next);
+                        }
+                    });
+                })();
+            </script>
         @endif
     </x-filament::section>
 </x-filament-panels::page>

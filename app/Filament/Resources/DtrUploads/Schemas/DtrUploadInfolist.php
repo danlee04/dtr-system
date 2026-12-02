@@ -40,6 +40,7 @@ class DtrUploadInfolist
         AttendanceStatus::Suspended,
         AttendanceStatus::NotEmployed,
         AttendanceStatus::Upcoming,
+        AttendanceStatus::DutyContinued,
     ];
 
     public static function configure(Schema $schema): Schema

@@ -14,9 +14,9 @@ use Illuminate\Support\Collection;
 
 /**
  * Answers "what is this employee's day on this date?" in a fixed order, the
- * first rule that applies winning: not employed, then the roster, then the
- * fixed schedule (with its weekdays and the holidays), then no schedule. The
- * system never guesses a schedule nobody set.
+ * first rule that applies winning: not employed, then the day after a two-day
+ * duty, then the roster, then the fixed schedule (with its weekdays and the
+ * holidays), then no schedule. The system never guesses a schedule nobody set.
  */
 final class ScheduleResolver
 {
@@ -33,7 +33,8 @@ final class ScheduleResolver
             $to,
             RosterEntry::query()
                 ->whereBelongsTo($employee)
-                ->whereDate('date', '>=', $from)
+                // From the day before: a two-day duty on it takes $from.
+                ->whereDate('date', '>=', $from->subDay())
                 ->whereDate('date', '<=', $to)
                 ->with('schedule')
                 ->get(),
@@ -54,6 +55,8 @@ final class ScheduleResolver
      * As days(), from rows already read, so many employees' months can share
      * one read of each (DtrCalculator::computeMany()). Rows of other dates
      * are passed over; the roster and the assignments must be the employee's.
+     * The roster should start the day before $from, which a two-day duty on
+     * it would take.
      *
      * @param  Collection<int, RosterEntry>  $roster
      * @param  Collection<int, ScheduleAssignment>  $assignments
@@ -74,10 +77,16 @@ final class ScheduleResolver
             'workDays' => array_map(intval(...), $assignment->schedule->work_days),
         ])->all();
         $days = [];
+        $previous = null;
 
-        for ($date = $from->startOfDay(); $date->lessThanOrEqualTo($to); $date = $date->addDay()) {
+        // From the day before, which is only read to tell whether a two-day duty on it takes $from.
+        for ($date = $from->startOfDay()->subDay(); $date->lessThanOrEqualTo($to); $date = $date->addDay()) {
             $day = $date->toDateString();
-            $days[$day] = $this->resolve($day, $date->isoWeekday(), $employed, $roster->get($day), $periods, $holidays->get($day));
+            $previous = $this->resolve($day, $date->isoWeekday(), $employed, $roster->get($day), $periods, $holidays->get($day), $previous);
+
+            if ($date->greaterThanOrEqualTo($from->startOfDay())) {
+                $days[$day] = $previous;
+            }
         }
 
         return $days;
@@ -87,13 +96,19 @@ final class ScheduleResolver
      * @param  string  $date  "2026-10-01"; dates as Y-m-d compare as strings
      * @param  array{0: ?string, 1: ?string}  $employed  hired, separated
      * @param  list<array{from: string, to: ?string, schedule: Schedule, workDays: list<int>}>  $periods  the assignments
+     * @param  ?ResolvedDay  $previous  the date before
      */
-    private function resolve(string $date, int $weekday, array $employed, ?RosterEntry $entry, array $periods, ?Holiday $holiday): ResolvedDay
+    private function resolve(string $date, int $weekday, array $employed, ?RosterEntry $entry, array $periods, ?Holiday $holiday, ?ResolvedDay $previous): ResolvedDay
     {
         [$hired, $separated] = $employed;
 
         if (($hired !== null && $hired > $date) || ($separated !== null && $separated < $date)) {
             return new ResolvedDay(DayKind::NotEmployed);
+        }
+
+        // A 4 PM to 8 AM duty takes the next day too, whatever else that day holds (HR, 2026-12-02).
+        if ($previous?->kind === DayKind::WorkDay && $previous->schedule?->days_covered === 2) {
+            return new ResolvedDay(DayKind::DutyContinued);
         }
 
         // Holidays never apply to the roster: a nurse rostered on one is expected at work.

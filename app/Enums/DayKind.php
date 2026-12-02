@@ -14,4 +14,6 @@ enum DayKind: string
     case Suspended = 'suspended';
     case WorkDay = 'work_day';
     case NoSchedule = 'no_schedule';
+    /** The day after a two-day duty, such as 4 PM to 8 AM: part of it, with nothing of its own (HR, 2026-12-02). */
+    case DutyContinued = 'duty_continued';
 }

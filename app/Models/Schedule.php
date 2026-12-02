@@ -25,6 +25,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'block2_in',
     'block2_out',
     'leave_days',
+    'days_covered',
     'is_active',
 ])]
 class Schedule extends Model
@@ -39,6 +40,7 @@ class Schedule extends Model
     protected $attributes = [
         'work_days' => '[]',
         'leave_days' => '1.000',
+        'days_covered' => 1,
         'is_active' => true,
     ];
 
@@ -72,7 +74,9 @@ class Schedule extends Model
     /**
      * Active schedules with work days, for a fixed assignment: one without
      * work days would make every day a rest day, so nobody would ever be late.
-     * $current stays listed so an older assignment can still be edited.
+     * A two-day duty is for the roster only, which names its dates (HR,
+     * 2026-12-02). $current stays listed so an older assignment can still be
+     * edited.
      *
      * @return array<int, string> id => "REG — Regular"
      */
@@ -82,7 +86,7 @@ class Schedule extends Model
             ->orderBy('code')
             ->get()
             ->filter(fn (Schedule $schedule): bool => $schedule->getKey() === $current
-                || ($schedule->is_active && $schedule->work_days !== []))
+                || ($schedule->is_active && $schedule->work_days !== [] && $schedule->days_covered === 1))
             ->mapWithKeys(fn (Schedule $schedule): array => [$schedule->getKey() => "{$schedule->code} — {$schedule->name}"])
             ->all();
     }
@@ -116,6 +120,7 @@ class Schedule extends Model
         return [
             'work_days' => 'array',
             'leave_days' => 'decimal:3',
+            'days_covered' => 'integer',
             'is_active' => 'boolean',
         ];
     }

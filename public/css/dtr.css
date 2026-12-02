@@ -1737,6 +1737,23 @@
         text-transform: uppercase;
     }
 
+    /*
+     * The day after a two-day code, such as 4 PM to 8 AM: part of that duty, so it takes no
+     * code (HR, 2026-12-02). Shaded like a weekend, with a grey "↳" pointing back to the duty,
+     * so it reads without colour; the reason is in its tooltip.
+     */
+    .dtr-grid-input.is-covered {
+        cursor: not-allowed;
+        background-color: var(--grid-weekend);
+    }
+
+    /* Filament greys a disabled placeholder with -webkit-text-fill-color, which wins over color. */
+    .dtr-grid-input.is-covered::placeholder {
+        color: var(--grid-muted);
+        -webkit-text-fill-color: var(--grid-muted);
+        opacity: 1;
+    }
+
     .dtr-grid-value {
         text-align: end;
         font-variant-numeric: tabular-nums;

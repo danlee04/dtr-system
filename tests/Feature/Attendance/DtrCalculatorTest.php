@@ -318,6 +318,8 @@ class DtrCalculatorTest extends TestCase
         $schedules = [
             '24H' => Schedule::factory()->rosterOnly()->create(['code' => '24H', 'block1_in' => '08:00', 'block1_out' => '08:00', 'block2_in' => null, 'block2_out' => null]),
             '8-4' => Schedule::factory()->rosterOnly()->create(['code' => '8-4', 'block1_in' => '08:00', 'block1_out' => '16:00', 'block2_in' => null, 'block2_out' => null]),
+            // 4 PM to 8 AM, which takes the next day too (HR, 2026-12-02).
+            '16H' => Schedule::factory()->rosterOnly()->create(['code' => '16H', 'block1_in' => '16:00', 'block1_out' => '08:00', 'block2_in' => null, 'block2_out' => null, 'days_covered' => 2]),
         ];
 
         foreach ($roster as $date => $code) {
@@ -382,6 +384,27 @@ class DtrCalculatorTest extends TestCase
         $day = $this->compute($this->doctor(['2026-10-12' => '24H', '2026-10-13' => null]))->days['2026-10-12'];
 
         $this->assertSame([AttendanceStatus::Absent, 24 * 60, 3.0], [$day->status, $day->undertime, $day->absent]);
+    }
+
+    public function test_a_4_pm_to_8_am_duty_takes_the_next_day(): void
+    {
+        // In 3:55 PM on Oct 5, out 8:05 AM on Oct 6's row; Oct 6 needs nothing else.
+        $days = $this->compute($this->doctor(['2026-10-05' => '16H']), [
+            '2026-10-05' => ['pm_arrival' => '15:55'],
+            '2026-10-06' => ['am_departure' => '08:05'],
+        ])->days;
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($days['2026-10-05']));
+        $this->assertSame(AttendanceStatus::DutyContinued, $days['2026-10-06']->status);
+    }
+
+    public function test_a_missed_4_pm_to_8_am_duty_is_two_days_absent(): void
+    {
+        // The doctor has no fixed schedule, so without the duty Oct 13 would have none.
+        $days = $this->compute($this->doctor(['2026-10-12' => '16H']))->days;
+
+        $this->assertSame([AttendanceStatus::Absent, 16 * 60, 2.0], [$days['2026-10-12']->status, $days['2026-10-12']->undertime, $days['2026-10-12']->absent]);
+        $this->assertSame(AttendanceStatus::DutyContinued, $days['2026-10-13']->status);
     }
 
     public function test_the_month_adds_up_and_converts_to_days_with_the_csc_table(): void

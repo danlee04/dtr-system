@@ -32,6 +32,8 @@ class RosterTest extends TestCase
 
     private Schedule $night;
 
+    private Schedule $sixteen;
+
     private CarbonImmutable $november;
 
     private Roster $roster;
@@ -49,6 +51,9 @@ class RosterTest extends TestCase
         $this->am = $this->shift('AM', '06:00:00', '14:00:00');
         $this->pm = $this->shift('PM', '14:00:00', '22:00:00');
         $this->night = $this->shift('N', '22:00:00', '06:00:00');
+        // 4 PM to 8 AM, which takes the next day too (HR, 2026-12-02).
+        $this->sixteen = $this->shift('16H', '16:00:00', '08:00:00');
+        $this->sixteen->update(['days_covered' => 2]);
         $this->november = CarbonImmutable::parse('2026-11-01');
         $this->roster = app(Roster::class);
     }
@@ -62,6 +67,60 @@ class RosterTest extends TestCase
             'block2_in' => null,
             'block2_out' => null,
         ]);
+    }
+
+    public function test_a_two_day_code_blanks_the_next_day_on_save(): void
+    {
+        $this->roster->save($this->nursing, $this->november, [$this->juan->id => [2 => '16h', 3 => 'AM']]);
+
+        $grid = $this->roster->read($this->nursing, $this->november)[$this->juan->id];
+
+        $this->assertSame(['16H', ''], [$grid[2], $grid[3]]);
+        $this->assertSame(1, RosterEntry::count());
+    }
+
+    public function test_a_saved_code_after_a_two_day_duty_is_removed(): void
+    {
+        RosterEntry::factory()->for($this->juan)->create(['date' => '2026-11-03', 'schedule_id' => $this->am->id]);
+
+        $this->roster->save($this->nursing, $this->november, [$this->juan->id => [2 => '16H']]);
+
+        $this->assertNull(RosterEntry::query()->whereDate('date', '2026-11-03')->first());
+    }
+
+    public function test_a_two_day_code_on_the_covered_day_is_dropped(): void
+    {
+        $this->roster->save($this->nursing, $this->november, [$this->juan->id => [2 => '16H', 3 => '16H', 4 => 'AM']]);
+
+        $grid = $this->roster->read($this->nursing, $this->november)[$this->juan->id];
+
+        $this->assertSame(['16H', '', 'AM'], [$grid[2], $grid[3], $grid[4]]);
+    }
+
+    public function test_the_first_of_the_month_is_locked_by_the_last_day_before(): void
+    {
+        RosterEntry::factory()->for($this->juan)->create(['date' => '2026-10-31', 'schedule_id' => $this->sixteen->id]);
+
+        $this->assertSame([$this->juan->id => '16H'], $this->roster->carriedIn($this->nursing, $this->november));
+
+        $this->roster->save($this->nursing, $this->november, [$this->juan->id => [1 => 'AM']]);
+
+        $this->assertSame('', $this->roster->read($this->nursing, $this->november)[$this->juan->id][1]);
+    }
+
+    public function test_a_two_day_code_on_the_last_day_removes_the_next_months_first(): void
+    {
+        // December typed ahead, then a duty put on November 30: December 1 is part of it.
+        RosterEntry::factory()->for($this->juan)->create(['date' => '2026-12-01', 'schedule_id' => $this->am->id]);
+
+        $this->roster->save($this->nursing, $this->november, [$this->juan->id => [30 => '16H']]);
+
+        $this->assertNull(RosterEntry::query()->whereDate('date', '2026-12-01')->first());
+    }
+
+    public function test_two_day_codes_list_their_hours(): void
+    {
+        $this->assertSame(['16H' => '4:00 PM – 8:00 AM'], $this->roster->twoDayCodes());
     }
 
     public function test_it_reads_the_month_as_a_grid_of_codes(): void

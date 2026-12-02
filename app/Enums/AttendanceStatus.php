@@ -25,6 +25,7 @@ enum AttendanceStatus: string implements HasColor, HasLabel
     case NoSchedule = 'no_schedule';
     case Upcoming = 'upcoming';
     case NotComputed = 'not_computed';
+    case DutyContinued = 'duty_continued';
 
     public function getLabel(): string
     {
@@ -42,6 +43,7 @@ enum AttendanceStatus: string implements HasColor, HasLabel
             self::NoSchedule => 'No schedule',
             self::Upcoming => 'Not yet',
             self::NotComputed => 'Night shift: not computed yet',
+            self::DutyContinued => 'Duty from the day before',
         };
     }
 

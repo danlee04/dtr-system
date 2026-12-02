@@ -61,6 +61,24 @@ class LeaveDayCounterTest extends TestCase
         $this->assertSame(['2026-11-07' => '1.000'], $this->countDays('SL', '2026-11-07'));
     }
 
+    public function test_the_day_after_a_two_day_duty_counts_zero(): void
+    {
+        // The duty's date charges what HR set on the schedule; the day it takes after it, nothing.
+        $this->assign($this->regular);
+        $sixteen = Schedule::factory()->rosterOnly()->create([
+            'code' => '16H',
+            'block1_in' => '16:00',
+            'block1_out' => '08:00',
+            'block2_in' => null,
+            'block2_out' => null,
+            'days_covered' => 2,
+            'leave_days' => '2.000',
+        ]);
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-03', 'schedule_id' => $sixteen->id]);
+
+        $this->assertSame(['2026-11-03' => '2.000', '2026-11-04' => '0.000'], $this->countDays('SL', '2026-11-03', '2026-11-04'));
+    }
+
     public function test_spl_and_wellness_are_one_a_day_on_any_schedule(): void
     {
         $this->assign($this->fourDay);

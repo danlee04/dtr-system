@@ -6,6 +6,7 @@ use App\Models\Schedule;
 use App\Services\Attendance\ScheduleTimes;
 use Closure;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
 use Filament\Forms\Components\Toggle;
@@ -91,6 +92,40 @@ class ScheduleForm
                         self::time('block2_out', 'Second out')
                             ->requiredWith('block2_in')
                             ->mutateDehydratedStateUsing(fn (?string $state, Get $get): ?string => blank($get('block1_out')) && blank($get('block2_in')) ? null : $state),
+                        // The 4 PM to 8 AM duty is two days: typed on Nov 2 in the roster, it takes Nov 3 too (HR, 2026-12-02).
+                        Select::make('days_covered')
+                            ->label('Days covered')
+                            ->options([1 => '1 day', 2 => '2 days'])
+                            ->required()
+                            ->default(1)
+                            ->selectablePlaceholder(false)
+                            ->rules([
+                                fn (Get $get, ?Schedule $record): Closure => function (string $attribute, mixed $value, Closure $fail) use ($get, $record): void {
+                                    $times = array_values(array_filter(
+                                        [$get('block1_in'), $get('block1_out'), $get('block2_in'), $get('block2_out')],
+                                        filled(...),
+                                    ));
+
+                                    if ((int) $value !== 2 || $times === []) {
+                                        return;
+                                    }
+
+                                    // Every assigned day would make the next one part of a duty, past DTRs included.
+                                    if ($record?->assignments()->exists()) {
+                                        $fail('Employees have this schedule as their fixed schedule. A 2-day duty is for the duty roster only.');
+
+                                        return;
+                                    }
+
+                                    [$hours, $minutes] = array_map(intval(...), explode(':', $times[0]));
+                                    $offsets = ScheduleTimes::offsets($times);
+
+                                    if ($hours * 60 + $minutes + end($offsets) < ScheduleTimes::DAY) {
+                                        $fail('2 days is for hours that end on the next day, such as 4:00 PM to 8:00 AM.');
+                                    }
+                                },
+                            ])
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, tooltip: '2 for the 4 PM to 8 AM duty: typed on a day in the duty roster, it takes the next day too, which is locked. 1 for every other schedule, the 24-hour duty included.'),
                     ]),
             ]);
     }

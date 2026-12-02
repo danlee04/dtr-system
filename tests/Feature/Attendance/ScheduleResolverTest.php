@@ -107,6 +107,45 @@ class ScheduleResolverTest extends TestCase
         $this->assertSame(['2026-11-01', '2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'], array_keys($days));
     }
 
+    public function test_the_day_after_a_two_day_duty_is_part_of_it(): void
+    {
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-02', 'schedule_id' => $this->sixteen()->id]);
+        // Left from before the duty was typed; the duty wins.
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-03', 'schedule_id' => $this->night->id]);
+
+        $this->assertSame(DayKind::WorkDay, $this->day('2026-11-02')->kind);
+        $this->assertSame(DayKind::DutyContinued, $this->day('2026-11-03')->kind);
+        $this->assertTrue($this->day('2026-11-04')->schedule->is($this->regular));
+    }
+
+    public function test_the_first_of_the_month_after_a_two_day_duty_on_the_last_day(): void
+    {
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-30', 'schedule_id' => $this->sixteen()->id]);
+
+        $this->assertSame(DayKind::DutyContinued, $this->day('2026-12-01')->kind);
+    }
+
+    public function test_not_employed_wins_over_a_continued_duty(): void
+    {
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-02', 'schedule_id' => $this->sixteen()->id]);
+        $this->employee->update(['date_separated' => '2026-11-02']);
+
+        $this->assertSame(DayKind::NotEmployed, $this->day('2026-11-03')->kind);
+    }
+
+    /** The 4 PM to 8 AM duty, which takes the next day too (HR, 2026-12-02). */
+    private function sixteen(): Schedule
+    {
+        return Schedule::factory()->rosterOnly()->create([
+            'code' => '16H',
+            'block1_in' => '16:00',
+            'block1_out' => '08:00',
+            'block2_in' => null,
+            'block2_out' => null,
+            'days_covered' => 2,
+        ]);
+    }
+
     private function day(string $date): ResolvedDay
     {
         $at = CarbonImmutable::parse($date);
