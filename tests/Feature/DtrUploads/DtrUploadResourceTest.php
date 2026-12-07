@@ -385,6 +385,20 @@ class DtrUploadResourceTest extends TestCase
             ->assertMountedActionModalDontSee('-479');
     }
 
+    public function test_a_minute_count_printed_in_a_days_remarks_is_not_shown(): void
+    {
+        $this->actingAs(User::factory()->create());
+        // The December printouts (2026-12-07) print IT's count as "11m", where the October ones printed "-479".
+        $upload = DtrUpload::factory()
+            ->has(DtrDay::factory()->state(['date' => '2026-10-14', 'am_arrival' => '08:10', 'remarks' => '11m']), 'days')
+            ->create();
+
+        Livewire::test(ListDtrUploads::class)
+            ->mountAction(TestAction::make('view')->table($upload))
+            ->assertMountedActionModalSee('8:10 AM')
+            ->assertMountedActionModalDontSee('11m');
+    }
+
     /** October 2 on 8–12 and 1–5, printed without its time out. */
     private function uploadWithoutTimeOut(EmploymentStatus $status = EmploymentStatus::Permanent): DtrUpload
     {

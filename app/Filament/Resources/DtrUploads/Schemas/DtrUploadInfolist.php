@@ -230,8 +230,8 @@ class DtrUploadInfolist
                     $result?->note !== null ? [$result->note, false] : null,
                     ($result->missing ?? []) !== [] ? ['No '.implode(', ', $result->missing), true] : null,
                     $taps !== [] ? [self::filledNote($taps), false] : null,
-                    // Not a bare number like "-479": IT has not said what it means, and it confused HR (2026-11-18).
-                    $day?->remarks !== null && preg_match('/^-?\d+$/', $day->remarks) !== 1 ? [$day->remarks, false] : null,
+                    // Not IT's minute count, "-479" or (December printouts) "11m": IT has not said what it means, and it confused HR (2026-11-18).
+                    $day?->remarks !== null && preg_match('/^-?\d+m?$/', $day->remarks) !== 1 ? [$day->remarks, false] : null,
                 ])),
             ];
         }
