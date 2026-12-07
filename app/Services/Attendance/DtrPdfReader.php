@@ -4,6 +4,9 @@ namespace App\Services\Attendance;
 
 use Carbon\CarbonImmutable;
 use Exception;
+use Smalot\PdfParser\Font;
+use Smalot\PdfParser\Font\FontType3;
+use Smalot\PdfParser\Page;
 use Smalot\PdfParser\Parser;
 use Throwable;
 
@@ -40,7 +43,7 @@ class DtrPdfReader
         // Only the library runs in here, and any way it fails means the same to HR.
         try {
             $pages = array_map(
-                fn ($page): array => $page->getDataTm(),
+                fn (Page $page): array => [$page->getDataTm(), $this->fontsCarryText($page)],
                 (new Parser)->parseFile($path)->getPages(),
             );
         } catch (Throwable) {
@@ -53,9 +56,9 @@ class DtrPdfReader
 
         $dtrs = [];
 
-        foreach ($pages as $index => $texts) {
+        foreach ($pages as $index => [$texts, $fontsCarryText]) {
             try {
-                $dtrs[] = $this->page($this->items($texts));
+                $dtrs[] = $this->page($this->items($texts), $fontsCarryText);
             } catch (UnreadableDtr $e) {
                 throw count($pages) === 1 ? $e : new UnreadableDtr('Page '.($index + 1).': '.$e->getMessage());
             }
@@ -83,11 +86,27 @@ class DtrPdfReader
         return $items;
     }
 
-    /** @param  list<array{x: float, y: float, text: string}>  $items */
-    private function page(array $items): PrintedDtr
+    /**
+     * Whether the page's letters can be read back as text. The December
+     * printouts (2026-12-07) draw each letter with a Type 3 font that has no
+     * ToUnicode map: the page looks like a DTR, but there is no text to read.
+     */
+    private function fontsCarryText(Page $page): bool
     {
-        $nameLabel = $this->leftmost($items, '(Employee Name)')
-            ?? throw new UnreadableDtr('It has no "(Employee Name)" line, so it is not a DTR printed by the IT Unit.');
+        return array_filter(
+            $page->getFonts(),
+            fn (Font $font): bool => ! $font instanceof FontType3 || $font->getHeader()->has('ToUnicode'),
+        ) !== [];
+    }
+
+    /** @param  list<array{x: float, y: float, text: string}>  $items */
+    private function page(array $items, bool $fontsCarryText): PrintedDtr
+    {
+        $nameLabel = $this->leftmost($items, '(Employee Name)') ?? throw new UnreadableDtr(
+            $items !== [] && $fontsCarryText
+                ? 'It has no "(Employee Name)" line, so it is not a DTR printed by the IT Unit.'
+                : 'Its text cannot be read: the letters were saved as pictures, not as text. Ask the IT Unit to print it again with "Save as PDF" as the printer.',
+        );
         $name = $this->nearest(
             $items,
             fn (array $item): bool => $item['y'] > $nameLabel['y'] && $item['y'] - $nameLabel['y'] < 20 && abs($item['x'] - $nameLabel['x']) < 60,

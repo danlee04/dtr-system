@@ -13,6 +13,12 @@ final class DtrPdf
     /** How far right each copy sits from the one before it. */
     private const COPY_OFFSET = 270.7;
 
+    /** A standard font: its text reads back as written. */
+    private const TEXT_FONT = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+
+    /** A Type 3 font with numbered glyphs and no ToUnicode map, as the IT Unit's December printouts carry. */
+    private const DRAWN_FONT = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 750 750] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << >> /Encoding << /Type /Encoding /Differences [1 /1 /2 /3] >> /FirstChar 1 /LastChar 3 /Widths [500 500 500] >>';
+
     /** Where each column's times print, measured on the sample. The O.T. ones are spaced like the rest. */
     private const ENTRY_X = [
         'am_arrival' => 27.4,
@@ -96,6 +102,12 @@ final class DtrPdf
         return self::pdf([implode("\n", $stream)]);
     }
 
+    /** A page that looks like a DTR but holds no text: each letter is a drawing with nothing to map it back to a character. */
+    public static function drawnLetters(): string
+    {
+        return self::pdf([self::text(97.9, 571.8, "\x01\x02\x03\x02")], self::DRAWN_FONT);
+    }
+
     private static function rowY(int $day): float
     {
         return 474.9 - 12 * ($day - 1);
@@ -120,16 +132,16 @@ final class DtrPdf
     }
 
     /**
-     * The smallest PDF a reader accepts: a catalog, the pages, one standard
-     * font, and an uncompressed content stream per page.
+     * The smallest PDF a reader accepts: a catalog, the pages, one font, and
+     * an uncompressed content stream per page.
      *
      * @param  list<string>  $streams
      */
-    private static function pdf(array $streams): string
+    private static function pdf(array $streams, string $font = self::TEXT_FONT): string
     {
         $objects = [
             1 => '<< /Type /Catalog /Pages 2 0 R >>',
-            3 => '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+            3 => $font,
         ];
         $kids = [];
         $number = 4;

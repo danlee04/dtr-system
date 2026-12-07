@@ -10,6 +10,8 @@ use Tests\Fixtures\DtrPdf;
 
 class DtrPdfReaderTest extends TestCase
 {
+    private const NO_TEXT = 'Its text cannot be read: the letters were saved as pictures, not as text. Ask the IT Unit to print it again with "Save as PDF" as the printer.';
+
     /** @var list<string> */
     private array $files = [];
 
@@ -103,6 +105,16 @@ class DtrPdfReaderTest extends TestCase
         $this->assertUnreadable(DtrPdf::document('Payslip for October'), 'It has no "(Employee Name)" line, so it is not a DTR printed by the IT Unit.');
     }
 
+    public function test_says_when_the_letters_are_drawings_with_no_text_behind_them(): void
+    {
+        $this->assertUnreadable(DtrPdf::drawnLetters(), self::NO_TEXT);
+    }
+
+    public function test_says_when_a_page_has_no_text_at_all(): void
+    {
+        $this->assertUnreadable(DtrPdf::document(), self::NO_TEXT);
+    }
+
     public function test_names_the_page_that_is_not_a_dtr(): void
     {
         $this->assertUnreadable(
@@ -132,7 +144,16 @@ class DtrPdfReaderTest extends TestCase
         }
 
         foreach ($samples as $sample) {
-            foreach ((new DtrPdfReader)->read($sample) as $dtr) {
+            // The December printouts carry their letters as drawings (2026-12-07): they must say so, not read as a DTR.
+            try {
+                $dtrs = (new DtrPdfReader)->read($sample);
+            } catch (UnreadableDtr $e) {
+                $this->assertStringEndsWith(self::NO_TEXT, $e->getMessage(), $sample);
+
+                continue;
+            }
+
+            foreach ($dtrs as $dtr) {
                 $this->assertNotSame('', $dtr->employeeName, $sample);
                 $this->assertNotSame([], $dtr->days, $sample);
                 $this->assertSame([], array_filter(
