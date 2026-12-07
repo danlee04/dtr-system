@@ -24,6 +24,9 @@ use Throwable;
  * The form carries no employee number or biometric ID, so the name is all
  * there is to tell whose DTR it is. Matching it to an employee, and computing
  * the day, come after.
+ *
+ * Some printouts carry no text at all, only a drawing for each letter
+ * (2026-12-07): those are read by their drawings, through DrawnLetterFont.
  */
 class DtrPdfReader
 {
@@ -32,6 +35,9 @@ class DtrPdfReader
 
     /** "07:51 am", as the IT Unit's software prints a time. */
     private const TIME = '/^(\d{1,2}):(\d{2})\s*([ap])\.?m\.?$/i';
+
+    /** @param  array<string, string>  $drawings  the md5 of a glyph's drawing, to its character */
+    public function __construct(private array $drawings = DrawnLetters::DRAWINGS) {}
 
     /**
      * @return list<PrintedDtr> one per page
@@ -43,7 +49,7 @@ class DtrPdfReader
         // Only the library runs in here, and any way it fails means the same to HR.
         try {
             $pages = array_map(
-                fn (Page $page): array => [$page->getDataTm(), $this->fontsCarryText($page)],
+                fn (Page $page): array => $this->readingDrawnLetters($page)->getDataTm(),
                 (new Parser)->parseFile($path)->getPages(),
             );
         } catch (Throwable) {
@@ -56,9 +62,9 @@ class DtrPdfReader
 
         $dtrs = [];
 
-        foreach ($pages as $index => [$texts, $fontsCarryText]) {
+        foreach ($pages as $index => $texts) {
             try {
-                $dtrs[] = $this->page($this->items($texts), $fontsCarryText);
+                $dtrs[] = $this->page($this->items($texts));
             } catch (UnreadableDtr $e) {
                 throw count($pages) === 1 ? $e : new UnreadableDtr('Page '.($index + 1).': '.$e->getMessage());
             }
@@ -76,10 +82,22 @@ class DtrPdfReader
         $items = [];
 
         foreach ($texts as [$matrix, $text]) {
-            $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+            // A drawn line arrives as one text, each later cell behind a mark of how far right it starts.
+            $pieces = preg_split(DrawnLetterFont::CELL_PATTERN, $text, flags: PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+            $offset = 0.0;
 
-            if ($text !== '') {
-                $items[] = ['x' => (float) $matrix[4], 'y' => (float) $matrix[5], 'text' => $text];
+            foreach ($pieces as $index => $piece) {
+                if ($index % 2 === 1) {
+                    $offset = (float) $piece;
+
+                    continue;
+                }
+
+                $piece = trim((string) preg_replace('/\s+/u', ' ', $piece));
+
+                if ($piece !== '') {
+                    $items[] = ['x' => (float) $matrix[4] + $offset, 'y' => (float) $matrix[5], 'text' => $piece];
+                }
             }
         }
 
@@ -87,23 +105,31 @@ class DtrPdfReader
     }
 
     /**
-     * Whether the page's letters can be read back as text. The December
-     * printouts (2026-12-07) draw each letter with a Type 3 font that has no
-     * ToUnicode map: the page looks like a DTR, but there is no text to read.
+     * The page, reading its Type 3 fonts without a ToUnicode map by their
+     * drawings. It is a fresh copy: setFonts() fills only an empty table, and
+     * the parser has already filled the page's own when the page tree holds
+     * the fonts.
+     *
+     * shortcut: every such font is read by its drawings, so one with named glyphs (/A) would read as unknown; tell those apart if one turns up.
      */
-    private function fontsCarryText(Page $page): bool
+    private function readingDrawnLetters(Page $page): Page
     {
-        return array_filter(
+        $reading = new Page($page->getDocument(), $page->getHeader(), $page->getContent(), $page->getConfig());
+        $reading->setFonts(array_map(
+            fn (Font $font): Font => $font instanceof FontType3 && ! $font->getHeader()->has('ToUnicode')
+                ? DrawnLetterFont::of($font, $this->drawings)
+                : $font,
             $page->getFonts(),
-            fn (Font $font): bool => ! $font instanceof FontType3 || $font->getHeader()->has('ToUnicode'),
-        ) !== [];
+        ));
+
+        return $reading;
     }
 
     /** @param  list<array{x: float, y: float, text: string}>  $items */
-    private function page(array $items, bool $fontsCarryText): PrintedDtr
+    private function page(array $items): PrintedDtr
     {
         $nameLabel = $this->leftmost($items, '(Employee Name)') ?? throw new UnreadableDtr(
-            $items !== [] && $fontsCarryText
+            $items !== [] && array_filter($items, fn (array $item): bool => str_contains($item['text'], DrawnLetterFont::UNKNOWN)) === []
                 ? 'It has no "(Employee Name)" line, so it is not a DTR printed by the IT Unit.'
                 : 'Its text cannot be read: the letters were saved as pictures, not as text. Ask the IT Unit to print it again with "Save as PDF" as the printer.',
         );
@@ -112,6 +138,7 @@ class DtrPdfReader
             fn (array $item): bool => $item['y'] > $nameLabel['y'] && $item['y'] - $nameLabel['y'] < 20 && abs($item['x'] - $nameLabel['x']) < 60,
             fn (array $item): float => $item['y'] - $nameLabel['y'],
         ) ?? throw new UnreadableDtr('The name above "(Employee Name)" is blank.');
+        $this->assertKnown($name['text'], 'The name above "(Employee Name)"');
 
         $monthLabel = $this->leftmost($items, 'For the month of')
             ?? throw new UnreadableDtr('It has no "For the month of" line.');
@@ -120,6 +147,7 @@ class DtrPdfReader
             fn (array $item): bool => $item['x'] > $monthLabel['x'] && abs($item['y'] - $monthLabel['y']) < 2,
             fn (array $item): float => $item['x'] - $monthLabel['x'],
         ) ?? throw new UnreadableDtr('Its "For the month of" line is blank.');
+        $this->assertKnown($month['text'], 'Its month');
         [$start, $end] = $this->period($month['text']);
 
         // The second copy's "Day" heading is where the first copy ends.
@@ -138,6 +166,7 @@ class DtrPdfReader
 
         $columnX = array_combine(self::COLUMNS, array_column($headings, 'x'));
         $days = [];
+        $rows = [];
 
         foreach ($items as $dayNumber) {
             $day = ctype_digit($dayNumber['text']) ? (int) $dayNumber['text'] : 0;
@@ -155,6 +184,15 @@ class DtrPdfReader
 
             if ($entries !== []) {
                 $days[$start->setDay($day)->toDateString()] = $entries;
+            }
+
+            $rows[$day] = true;
+        }
+
+        // A day number that could not be read must not drop the day's times without a word.
+        for ($day = $start->day; $day <= $end->day; $day++) {
+            if (! isset($rows[$day])) {
+                throw new UnreadableDtr("Its Day column has no row for day {$day}.");
             }
         }
 
@@ -176,6 +214,8 @@ class DtrPdfReader
         $entries = [];
 
         foreach ($cells as $cell) {
+            $this->assertKnown($cell['text'], "Day {$day}");
+
             if (preg_match(self::TIME, $cell['text'], $time)) {
                 $distances = array_map(fn (float $x): float => abs($x - $cell['x']), $columnX);
                 $column = array_search(min($distances), $distances, true);
@@ -192,6 +232,19 @@ class DtrPdfReader
         }
 
         return $entries;
+    }
+
+    /**
+     * Refuses text with a drawn letter the app does not know: a guessed name or
+     * time would land on someone's record.
+     *
+     * @throws UnreadableDtr
+     */
+    private function assertKnown(string $text, string $what): void
+    {
+        if (str_contains($text, DrawnLetterFont::UNKNOWN)) {
+            throw new UnreadableDtr("{$what} has a character the app cannot read yet: \"{$text}\".");
+        }
     }
 
     /** @param  array<int, string>  $time  the TIME match: hour, minute, a or p */

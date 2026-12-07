@@ -16,8 +16,11 @@ final class DtrPdf
     /** A standard font: its text reads back as written. */
     private const TEXT_FONT = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
 
-    /** A Type 3 font with numbered glyphs and no ToUnicode map, as the IT Unit's December printouts carry. */
-    private const DRAWN_FONT = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 750 750] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << >> /Encoding << /Type /Encoding /Differences [1 /1 /2 /3] >> /FirstChar 1 /LastChar 3 /Widths [500 500 500] >>';
+    /** The font size drawn() writes at. */
+    private const DRAWN_SIZE = 7;
+
+    /** Every character drawings() gives a drawing for; a space is never drawn. */
+    private const DRAWN_CHARACTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789Ñ(),.:-';
 
     /** Where each column's times print, measured on the sample. The O.T. ones are spaced like the rest. */
     private const ENTRY_X = [
@@ -79,15 +82,128 @@ final class DtrPdf
         return $this;
     }
 
+    /** Leaves a day's number out of the Day column, as if it could not be read. */
+    public function withoutDayNumber(int $day): self
+    {
+        $this->items = array_values(array_filter(
+            $this->items,
+            fn (array $item): bool => $item !== [$day < 10 ? 14.2 : 12.2, self::rowY($day), (string) $day],
+        ));
+
+        return $this;
+    }
+
     public function contents(): string
     {
         return self::pages($this);
     }
 
+    /**
+     * This DTR as the IT Unit's December printouts carry it (2026-12-07): one
+     * Type 3 font with numbered glyphs and no ToUnicode map, each glyph a
+     * drawing half the font size wide, codes given in the order the
+     * characters first appear, a space drawn as .notdef, each glyph its own
+     * string, and each line of a copy one TJ, its cells apart by a negative
+     * number (a move right, in thousandths of the font size).
+     *
+     * @param  bool  $fontsOnPages  give the font to the page tree, for every page to inherit
+     * @param  string  $withoutDrawing  characters whose glyph name has no drawing
+     * @param  string  $withoutName  characters whose code the font's Differences leave out
+     */
+    public function drawn(bool $fontsOnPages = false, string $withoutDrawing = '', string $withoutName = ''): string
+    {
+        $codes = [];
+        $operators = [];
+
+        foreach ([0, 1, 2] as $copy) {
+            $lines = [];
+
+            foreach ($this->items as [$x, $y, $text]) {
+                $lines[(string) $y][] = [$x + $copy * self::COPY_OFFSET, $text];
+            }
+
+            foreach ($lines as $y => $line) {
+                usort($line, fn (array $a, array $b): int => $a[0] <=> $b[0]);
+                $cursor = $line[0][0];
+                $parts = '';
+
+                foreach ($line as [$x, $text]) {
+                    if ($parts !== '') {
+                        $parts .= sprintf('%.1F', ($cursor - $x) / self::DRAWN_SIZE * 1000);
+                    }
+
+                    $cursor = $x;
+
+                    foreach (mb_str_split($text) as $character) {
+                        $parts .= sprintf('(\\%03o)', $codes[$character] ??= count($codes));
+                        $cursor += self::DRAWN_SIZE / 2;
+                    }
+                }
+
+                $operators[] = sprintf('BT /F1 %d Tf 1 0 0 1 %.1F %s Tm [%s] TJ ET', self::DRAWN_SIZE, $line[0][0], $y, $parts);
+            }
+        }
+
+        $stream = implode("\n", $operators);
+
+        // Ghostscript gives .notdef a drawing too, though nothing shows it.
+        $procs = ['/.notdef 4 0 R'];
+        $names = [];
+        $drawings = ["<< /Length 7 >>\nstream\n0 0 d0\n\nendstream"];
+
+        foreach ($codes as $character => $code) {
+            if (str_contains($withoutName, (string) $character)) {
+                continue;
+            }
+
+            if ($character === ' ') {
+                $names[] = "{$code} /.notdef";
+
+                continue;
+            }
+
+            $names[] = "{$code} /{$code}";
+
+            if (str_contains($withoutDrawing, (string) $character)) {
+                continue;
+            }
+
+            $procs[] = "/{$code} ".(4 + count($drawings)).' 0 R';
+            $drawing = self::drawing((string) $character);
+            $drawings[] = '<< /Length '.strlen($drawing)." >>\nstream\n{$drawing}\nendstream";
+        }
+
+        $font = '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 750 750] /FontMatrix [0.001 0 0 0.001 0 0]'
+            .' /CharProcs << '.implode(' ', $procs).' >>'
+            .' /Encoding << /Type /Encoding /Differences ['.implode(' ', $names).'] >>'
+            .' /FirstChar 0 /LastChar '.(count($codes) - 1).' /Widths ['.implode(' ', array_fill(0, count($codes), 500)).'] >>';
+
+        return self::pdf([$stream], $font, $drawings, $fontsOnPages);
+    }
+
+    /** The drawing drawn() gives a character: made up, as only its md5 matters. */
+    public static function drawing(string $character): string
+    {
+        return sprintf("%% U+%04X\n500 0 d0", mb_ord($character));
+    }
+
+    /**
+     * What the reader needs to read drawn(): each drawing's md5 to its
+     * character, leaving out the characters in $except.
+     *
+     * @return array<string, string>
+     */
+    public static function drawings(string $except = ''): array
+    {
+        $characters = array_diff(mb_str_split(self::DRAWN_CHARACTERS), mb_str_split($except));
+
+        return array_combine(array_map(fn (string $character): string => md5(self::drawing($character)), $characters), $characters);
+    }
+
     /** Several DTRs in one file, a page each. */
     public static function pages(self ...$dtrs): string
     {
-        return self::pdf(array_map(fn (self $dtr): string => $dtr->stream(), $dtrs));
+        return self::pdf(array_map(fn (self $dtr): string => $dtr->stream(self::text(...)), $dtrs));
     }
 
     /** A PDF that is not a DTR: one line of text per item. */
@@ -102,24 +218,19 @@ final class DtrPdf
         return self::pdf([implode("\n", $stream)]);
     }
 
-    /** A page that looks like a DTR but holds no text: each letter is a drawing with nothing to map it back to a character. */
-    public static function drawnLetters(): string
-    {
-        return self::pdf([self::text(97.9, 571.8, "\x01\x02\x03\x02")], self::DRAWN_FONT);
-    }
-
     private static function rowY(int $day): float
     {
         return 474.9 - 12 * ($day - 1);
     }
 
-    private function stream(): string
+    /** @param  callable(float, float, string): string  $show  the operators that show one text at x, y */
+    private function stream(callable $show): string
     {
         $operators = [];
 
         foreach ([0, 1, 2] as $copy) {
             foreach ($this->items as [$x, $y, $text]) {
-                $operators[] = self::text($x + $copy * self::COPY_OFFSET, $y, $text);
+                $operators[] = $show($x + $copy * self::COPY_OFFSET, $y, $text);
             }
         }
 
@@ -133,27 +244,36 @@ final class DtrPdf
 
     /**
      * The smallest PDF a reader accepts: a catalog, the pages, one font, and
-     * an uncompressed content stream per page.
+     * an uncompressed content stream per page. The font's own objects, such
+     * as a Type 3 font's drawings, are numbered from 4.
      *
      * @param  list<string>  $streams
+     * @param  list<string>  $fontObjects
+     * @param  bool  $fontsOnPages  give the font to the page tree instead of each page
      */
-    private static function pdf(array $streams, string $font = self::TEXT_FONT): string
+    private static function pdf(array $streams, string $font = self::TEXT_FONT, array $fontObjects = [], bool $fontsOnPages = false): string
     {
+        $resources = '/Resources << /Font << /F1 3 0 R >> >>';
         $objects = [
             1 => '<< /Type /Catalog /Pages 2 0 R >>',
             3 => $font,
         ];
+
+        foreach ($fontObjects as $index => $object) {
+            $objects[4 + $index] = $object;
+        }
+
         $kids = [];
-        $number = 4;
+        $number = 4 + count($fontObjects);
 
         foreach ($streams as $stream) {
             $objects[$number] = '<< /Length '.strlen($stream)." >>\nstream\n{$stream}\nendstream";
-            $objects[$number + 1] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] /Resources << /Font << /F1 3 0 R >> >> /Contents {$number} 0 R >>";
+            $objects[$number + 1] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 842 595] '.($fontsOnPages ? '' : $resources)." /Contents {$number} 0 R >>";
             $kids[] = ($number + 1).' 0 R';
             $number += 2;
         }
 
-        $objects[2] = '<< /Type /Pages /Kids ['.implode(' ', $kids).'] /Count '.count($kids).' >>';
+        $objects[2] = '<< /Type /Pages /Kids ['.implode(' ', $kids).'] /Count '.count($kids).($fontsOnPages ? " {$resources}" : '').' >>';
         ksort($objects);
 
         $pdf = "%PDF-1.4\n";

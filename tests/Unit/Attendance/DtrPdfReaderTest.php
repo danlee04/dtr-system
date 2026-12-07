@@ -22,19 +22,23 @@ class DtrPdfReaderTest extends TestCase
         parent::tearDown();
     }
 
-    /** @return list<PrintedDtr> */
-    private function read(string $contents): array
+    /**
+     * @param  array<string, string>|null  $drawings  the drawings the reader knows; null for the app's own
+     * @return list<PrintedDtr>
+     */
+    private function read(string $contents, ?array $drawings = null): array
     {
         $this->files[] = $path = tempnam(sys_get_temp_dir(), 'dtr');
         file_put_contents($path, $contents);
 
-        return (new DtrPdfReader)->read($path);
+        return ($drawings === null ? new DtrPdfReader : new DtrPdfReader($drawings))->read($path);
     }
 
-    private function assertUnreadable(string $contents, string $message): void
+    /** @param  array<string, string>|null  $drawings */
+    private function assertUnreadable(string $contents, string $message, ?array $drawings = null): void
     {
         try {
-            $this->read($contents);
+            $this->read($contents, $drawings);
             $this->fail('The file was read.');
         } catch (UnreadableDtr $e) {
             $this->assertSame($message, $e->getMessage());
@@ -105,9 +109,85 @@ class DtrPdfReaderTest extends TestCase
         $this->assertUnreadable(DtrPdf::document('Payslip for October'), 'It has no "(Employee Name)" line, so it is not a DTR printed by the IT Unit.');
     }
 
-    public function test_says_when_the_letters_are_drawings_with_no_text_behind_them(): void
+    public function test_reads_a_dtr_whose_letters_are_drawings(): void
     {
-        $this->assertUnreadable(DtrPdf::drawnLetters(), self::NO_TEXT);
+        $pdf = (new DtrPdf('PEÑA, ANA'))
+            ->day(1, ['am_arrival' => '07:51 am', 'am_departure' => '12:25 pm'])
+            ->day(21, ['ot_arrival' => '05:30 pm']);
+
+        [$dtr] = $this->read($pdf->drawn(), DtrPdf::drawings());
+
+        $this->assertSame('PEÑA, ANA', $dtr->employeeName);
+        $this->assertSame(['2026-10-01', '2026-10-31'], [$dtr->periodStart->toDateString(), $dtr->periodEnd->toDateString()]);
+        $this->assertSame([
+            '2026-10-01' => ['am_arrival' => '07:51', 'am_departure' => '12:25'],
+            '2026-10-21' => ['ot_arrival' => '17:30'],
+        ], $dtr->days);
+    }
+
+    public function test_reads_drawn_letters_whose_font_the_page_inherits(): void
+    {
+        $pdf = (new DtrPdf('PEÑA, ANA'))->day(1, ['am_arrival' => '07:51 am', 'am_departure' => '12:25 pm']);
+
+        [$dtr] = $this->read($pdf->drawn(fontsOnPages: true), DtrPdf::drawings());
+
+        $this->assertSame('PEÑA, ANA', $dtr->employeeName);
+        $this->assertSame(['2026-10-01' => ['am_arrival' => '07:51', 'am_departure' => '12:25']], $dtr->days);
+    }
+
+    public function test_a_glyph_with_no_drawing_is_not_read_as_a_space(): void
+    {
+        $this->assertUnreadable(
+            (new DtrPdf('PEÑA, ANA'))->day(4, ['remarks' => 'OB-Z'])->drawn(withoutDrawing: 'Z'),
+            'Day 4 has a character the app cannot read yet: "OB-�".',
+            DtrPdf::drawings(),
+        );
+    }
+
+    public function test_a_code_the_font_does_not_name_is_not_read_as_a_space(): void
+    {
+        $this->assertUnreadable(
+            (new DtrPdf('PEÑA, ANA'))->day(4, ['remarks' => 'OB-Z'])->drawn(withoutName: 'Z'),
+            'Day 4 has a character the app cannot read yet: "OB-�".',
+            DtrPdf::drawings(),
+        );
+    }
+
+    public function test_says_when_the_letters_are_drawings_it_does_not_know(): void
+    {
+        $this->assertUnreadable((new DtrPdf)->drawn(), self::NO_TEXT, []);
+    }
+
+    public function test_says_which_name_has_a_character_it_cannot_read(): void
+    {
+        $this->assertUnreadable(
+            (new DtrPdf('PEÑA, ANA'))->drawn(),
+            'The name above "(Employee Name)" has a character the app cannot read yet: "PE�A, ANA".',
+            DtrPdf::drawings(except: 'Ñ'),
+        );
+    }
+
+    public function test_says_which_month_has_a_character_it_cannot_read(): void
+    {
+        $this->assertUnreadable(
+            (new DtrPdf(month: 'MAY 1 - 31, 2026'))->drawn(),
+            'Its month has a character the app cannot read yet: "MA� 1 - 31, 2026".',
+            DtrPdf::drawings(except: 'Y'),
+        );
+    }
+
+    public function test_says_which_day_has_a_character_it_cannot_read(): void
+    {
+        $this->assertUnreadable(
+            (new DtrPdf('PEÑA, ANA'))->day(4, ['remarks' => 'OB-Z'])->drawn(),
+            'Day 4 has a character the app cannot read yet: "OB-�".',
+            DtrPdf::drawings(except: 'Z'),
+        );
+    }
+
+    public function test_rejects_a_period_day_with_no_row(): void
+    {
+        $this->assertUnreadable((new DtrPdf)->withoutDayNumber(7)->contents(), 'Its Day column has no row for day 7.');
     }
 
     public function test_says_when_a_page_has_no_text_at_all(): void
@@ -144,16 +224,8 @@ class DtrPdfReaderTest extends TestCase
         }
 
         foreach ($samples as $sample) {
-            // The December printouts carry their letters as drawings (2026-12-07): they must say so, not read as a DTR.
-            try {
-                $dtrs = (new DtrPdfReader)->read($sample);
-            } catch (UnreadableDtr $e) {
-                $this->assertStringEndsWith(self::NO_TEXT, $e->getMessage(), $sample);
-
-                continue;
-            }
-
-            foreach ($dtrs as $dtr) {
+            // The December printouts, whose letters are drawings (2026-12-07), included.
+            foreach ((new DtrPdfReader)->read($sample) as $dtr) {
                 $this->assertNotSame('', $dtr->employeeName, $sample);
                 $this->assertNotSame([], $dtr->days, $sample);
                 $this->assertSame([], array_filter(
