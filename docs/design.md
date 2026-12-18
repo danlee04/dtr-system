@@ -657,7 +657,9 @@ HR types each employee's Excel leave card here (HR, 2026-12-18; `LeaveCards`,
   characters rather than widen the table. HR's lines have Edit and Delete
   (a posted card's opening has no Delete); the system's own lines (credits,
   leave applications, DTR deductions, grants) have a grey fill and the word
-  "System" in that column, so the fill is not the only sign.
+  "System" in that column, so the fill is not the only sign. A DTR shows only
+  its latest Final: a reopen and the Finals it gave back are left off, card
+  and print alike (HR, 2026-12-18), since they cancel out.
 - **Under 1280px** each line is a white block (grey for a system line): the
   date, the Particulars in bold and the remarks in grey on one wrapping line,
   then a VL row and an SL row of four figures, each under its small grey name,

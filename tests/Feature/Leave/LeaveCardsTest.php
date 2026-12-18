@@ -86,6 +86,7 @@ class LeaveCardsTest extends TestCase
     public function test_a_later_card_is_posted_from_the_start(): void
     {
         $this->cards()->post($this->opening('10.000', '20.000')->card);
+        $this->travelTo('2027-01-10 08:00');
 
         $line = $this->cards()->addLine($this->employee, 2027, ['kind' => 'monetization', 'dhm' => '1-0-0', 'posted_on' => '2027-02-01', 'vl_with_pay' => '1.000']);
 
@@ -96,12 +97,20 @@ class LeaveCardsTest extends TestCase
     public function test_a_line_on_another_year_waits_for_the_draft(): void
     {
         $this->opening('10.000', '20.000');
+        $this->travelTo('2027-01-10 08:00');
 
         $this->assertRefused(
             fn () => $this->cards()->addLine($this->employee, 2027, ['kind' => 'monetization', 'dhm' => '1-0-0', 'posted_on' => '2027-02-01', 'vl_with_pay' => '1.000']),
             'posted_on',
             'Post the 2026 card first.',
         );
+    }
+
+    public function test_next_years_card_waits_for_that_year(): void
+    {
+        // A first card posted for 2027 in December 2026 would mark 2027 granted and stop everyone's 2026 year end.
+        $this->assertRefused(fn () => $this->cards()->addLine($this->employee, 2027, ['kind' => 'opening', 'vl_earned' => '10.000', 'sl_earned' => '20.000']), 'posted_on', 'The 2027 card opens in 2027.');
+        $this->assertSame(0, LeaveCardLine::query()->count());
     }
 
     public function test_earned_tardiness_and_leave_from_the_start_are_refused(): void
@@ -164,6 +173,20 @@ class LeaveCardsTest extends TestCase
 
         $this->cards()->updateLine($line->fresh(), ['kind' => 'opening', 'vl_earned' => '11.000', 'sl_earned' => '20.000']);
         $this->assertSame('11.000', $this->balances()['VL']);
+    }
+
+    public function test_a_line_read_before_the_card_was_posted_is_changed_as_posted(): void
+    {
+        // A second HR user posts while the first still has the line open, its card read as a draft.
+        $opening = $this->opening('10.000', '20.000');
+        $stale = $opening->fresh()->load('card');
+        $this->cards()->post($opening->card);
+
+        $this->cards()->updateLine($stale, ['kind' => 'opening', 'vl_earned' => '11.000', 'sl_earned' => '20.000']);
+        $this->assertSame('11.000', $this->balances()['VL']);
+
+        $this->assertRefused(fn () => $this->cards()->deleteLine($stale), 'kind', 'The opening stays; edit it instead.');
+        $this->assertSame(1, LeaveCardLine::query()->count());
     }
 
     public function test_a_change_after_the_year_end_reposts_it(): void

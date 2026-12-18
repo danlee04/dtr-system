@@ -83,7 +83,7 @@ class LeaveCardSheet extends Page
     {
         $year = (int) $this->year;
 
-        return $year >= 1990 && $year <= today()->year + 1 ? $year : today()->year;
+        return $year >= 1990 && $year <= today()->year ? $year : today()->year;
     }
 
     public function getTitle(): string|Htmlable

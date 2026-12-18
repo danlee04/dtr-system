@@ -62,6 +62,10 @@ class LeaveCardPagesTest extends TestCase
             ->assertSee('Balance as of 12/31/2025')
             ->assertSee('Draft: these lines do not count yet.')
             ->assertSee(route('leave-cards.print', [$this->employee, 2026]));
+
+        $this->get(LeaveCardSheet::getUrl(['employee' => $this->employee->id, 'year' => 2027]))
+            ->assertOk()
+            ->assertSee(route('leave-cards.print', [$this->employee, 2026]));
     }
 
     public function test_hr_adds_a_tardiness_line_with_csc_days(): void

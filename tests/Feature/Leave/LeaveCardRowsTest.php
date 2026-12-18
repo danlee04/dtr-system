@@ -112,6 +112,45 @@ class LeaveCardRowsTest extends TestCase
         $this->assertSame('-1.500', app(LeaveLedger::class)->balance($this->employee, LeaveType::Vacation));
         $this->assertSame([$upload->id], $rows->oldBalanceSources($card)['dtrs']->modelKeys());
         $this->assertSame([], $rows->oldBalanceSources($card)['applications']->modelKeys());
+
+        // HR reopens it and marks it final again, as the callout asks: now it draws on the card's balance.
+        $this->travel(1)->minute();
+        $this->row(LeaveType::Vacation, '2.000', LedgerKind::DtrReopened, '2026-12-18', ['dtr_upload_id' => $upload->id]);
+        $this->row(LeaveType::Vacation, '-2.000', LedgerKind::DtrDeduction, '2026-12-18', ['dtr_upload_id' => $upload->id]);
+        $upload->forceFill(['finalized_at' => now()])->save();
+
+        $this->assertSame([], $rows->oldBalanceSources($card)['dtrs']->modelKeys());
+    }
+
+    public function test_a_reopened_dtr_shows_only_its_latest_final(): void
+    {
+        // HR does not want the reopen on the card (HR, 2026-12-18): it and the Final it undid cancel out, so both go.
+        // VL 0.500 against the DTR's 0.600: 0.100 without pay.
+        $this->postCard('0.500', '0.000');
+        $upload = DtrUpload::factory()->for($this->employee)->create(['finalized_at' => '2026-11-12 08:00']);
+        $this->row(LeaveType::Vacation, '-0.600', LedgerKind::DtrDeduction, '2026-11-05', ['dtr_upload_id' => $upload->id]);
+        $this->row(LeaveType::Vacation, '0.600', LedgerKind::DtrReopened, '2026-11-10', ['dtr_upload_id' => $upload->id]);
+        $this->row(LeaveType::Vacation, '-0.600', LedgerKind::DtrDeduction, '2026-11-12', ['dtr_upload_id' => $upload->id]);
+
+        $lines = $this->lines();
+        $dtr = collect($lines)->filter(fn (CardLineView $line): bool => in_array($line->period->toDateString(), ['2026-11-05', '2026-11-10', '2026-11-12'], true))->values();
+
+        $this->assertSame(['2026-11-12'], $dtr->map(fn (CardLineView $line): string => $line->period->toDateString())->all());
+        $this->assertSame(['0.600', '0.100'], [$dtr[0]->vlWithPay, $dtr[0]->vlWithoutPay]);
+        $this->assertSame(app(LeaveLedger::class)->balance($this->employee, LeaveType::Vacation), end($lines)->vlBalance);
+    }
+
+    public function test_a_dtr_reopened_and_not_final_again_shows_nothing(): void
+    {
+        $this->postCard('0.500', '0.000');
+        $upload = DtrUpload::factory()->for($this->employee)->create();
+        $this->row(LeaveType::Vacation, '-0.600', LedgerKind::DtrDeduction, '2026-11-05', ['dtr_upload_id' => $upload->id]);
+        $this->row(LeaveType::Vacation, '0.600', LedgerKind::DtrReopened, '2026-11-10', ['dtr_upload_id' => $upload->id]);
+
+        $lines = $this->lines();
+
+        $this->assertSame(['Balance as of 12/31/2025'], array_values(array_filter(array_map(fn (CardLineView $line): string => $line->particulars, $lines), fn (string $text): bool => ! str_contains($text, 'Yearly grant'))));
+        $this->assertSame('0.500', end($lines)->vlBalance);
     }
 
     public function test_an_employee_with_no_ledger_rows_shows_the_draft(): void

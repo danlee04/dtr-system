@@ -15,6 +15,7 @@ use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
 use App\Models\User;
 use App\Services\Leave\DtrDeduction;
+use App\Services\Leave\LeaveCards;
 use App\Services\Leave\LeaveLedger;
 use App\Services\Leave\LeavePosting;
 use Carbon\CarbonPeriod;
@@ -339,6 +340,32 @@ class DtrDeductionTest extends TestCase
         LeaveLedgerEntry::factory()->for($upload->employee)->create(['leave_type' => LeaveType::Vacation, 'days' => '0.050', 'kind' => LedgerKind::Opening, 'posted_on' => '2025-12-31', 'leave_card_line_id' => $line->id]);
 
         $this->assertSame('0.050', $this->deduction()->withoutPay($upload));
+    }
+
+    public function test_a_card_that_changes_a_final_dtrs_days_without_pay_corrects_the_months_credit(): void
+    {
+        $this->actingAs($this->hr);
+        $upload = $this->upload();
+        app(LeavePosting::class)->catchUp();
+        $this->deduction()->finalize($upload, $this->hr);
+        $this->assertSame(['0.000', []], [$this->deduction()->withoutPay($upload), $this->creditCorrections()]);
+
+        // The card's September leave leaves VL at −1.000 by the Final, so all its 0.100 is without pay: October's credit is 0.004 less.
+        $cards = app(LeaveCards::class);
+        $cards->addLine($upload->employee, 2026, ['kind' => 'opening', 'vl_earned' => '0', 'sl_earned' => '0']);
+        $leave = $cards->addLine($upload->employee, 2026, ['kind' => 'leave', 'leave_type' => 'VL', 'dhm' => '2-2-0', 'posted_on' => '2026-09-15', 'vl_with_pay' => '2.250']);
+        $cards->post($leave->card);
+
+        $this->assertSame('0.100', $this->deduction()->withoutPay($upload));
+        $this->assertSame(['2026-11-03 VL -0.004 2026-10', '2026-11-03 SL -0.004 2026-10'], $this->creditCorrections());
+
+        $cards->deleteLine($leave->fresh());
+
+        $this->assertSame('0.000', $this->deduction()->withoutPay($upload));
+        $this->assertSame([
+            '2026-11-03 VL -0.004 2026-10', '2026-11-03 SL -0.004 2026-10',
+            '2026-11-03 VL 0.004 2026-10', '2026-11-03 SL 0.004 2026-10',
+        ], $this->creditCorrections());
     }
 
     public function test_without_pay_follows_the_latest_final(): void

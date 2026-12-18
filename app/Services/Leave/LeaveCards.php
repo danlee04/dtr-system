@@ -5,6 +5,8 @@ namespace App\Services\Leave;
 use App\Enums\CardLineKind;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
+use App\Filament\Resources\DtrUploads\Schemas\DtrUploadInfolist;
+use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveCard;
 use App\Models\LeaveCardLine;
@@ -37,7 +39,7 @@ final class LeaveCards
     /** Days-hours-minutes as the card writes them: "0-5-40". */
     public const string DHM = '/^(\d{1,3})-(\d{1,2})-(\d{1,2})\z/';
 
-    public function __construct(private LeaveLedger $ledger, private LeavePosting $posting) {}
+    public function __construct(private LeaveLedger $ledger, private LeavePosting $posting, private DtrDeduction $deduction) {}
 
     /**
      * Adds a line to the employee's card for the year, making the card when
@@ -54,11 +56,12 @@ final class LeaveCards
 
             $card = $this->cardFor($employee, $year);
             $fields = $this->fields($card, $data, null);
+            $dtrs = $card->isDraft() ? [] : $this->finalDtrsWithoutPay($card->employee_id);
             $line = $card->lines()->create([...$fields, 'created_by_user_id' => auth()->id()]);
 
             if (! $card->isDraft()) {
                 $this->write($line);
-                $this->afterChange($card, ['VL' => '0', 'SL' => '0'], self::nets($line));
+                $this->afterChange($card, ['VL' => '0', 'SL' => '0'], self::nets($line), $dtrs);
             }
 
             return $line;
@@ -73,15 +76,14 @@ final class LeaveCards
     public function updateLine(LeaveCardLine $line, array $data): void
     {
         DB::transaction(function () use ($line, $data): void {
-            Employee::query()->whereKey($line->card->employee_id)->lockForUpdate()->first();
-
-            $card = $line->card;
+            [$line, $card] = $this->lockedLine($line);
             $before = self::nets($line);
+            $dtrs = $card->isDraft() ? [] : $this->finalDtrsWithoutPay($card->employee_id);
             $line->update($this->fields($card, $data, $line));
 
             if (! $card->isDraft()) {
                 $this->write($line);
-                $this->afterChange($card, $before, self::nets($line));
+                $this->afterChange($card, $before, self::nets($line), $dtrs);
             }
         });
     }
@@ -89,20 +91,19 @@ final class LeaveCards
     /** @throws ValidationException when the line is a posted card's opening, or VL or SL would go below zero */
     public function deleteLine(LeaveCardLine $line): void
     {
-        $card = $line->card;
+        DB::transaction(function () use ($line): void {
+            [$line, $card] = $this->lockedLine($line);
 
-        if ($line->kind === CardLineKind::Opening && ! $card->isDraft()) {
-            throw ValidationException::withMessages(['kind' => 'The opening stays; edit it instead.']);
-        }
-
-        DB::transaction(function () use ($line, $card): void {
-            Employee::query()->whereKey($card->employee_id)->lockForUpdate()->first();
+            if ($line->kind === CardLineKind::Opening && ! $card->isDraft()) {
+                throw ValidationException::withMessages(['kind' => 'The opening stays; edit it instead.']);
+            }
 
             $before = self::nets($line);
+            $dtrs = $card->isDraft() ? [] : $this->finalDtrsWithoutPay($card->employee_id);
             $line->delete();
 
             if (! $card->isDraft()) {
-                $this->afterChange($card, $before, ['VL' => '0', 'SL' => '0']);
+                $this->afterChange($card, $before, ['VL' => '0', 'SL' => '0'], $dtrs);
             }
         });
     }
@@ -118,12 +119,15 @@ final class LeaveCards
     public function post(LeaveCard $card): void
     {
         DB::transaction(function () use ($card): void {
-            LeaveCard::query()->whereKey($card->getKey())->lockForUpdate()->first();
+            // The employee first, as every line change locks it: a line saved while the card is posted is never left out.
+            Employee::query()->whereKey($card->employee_id)->lockForUpdate()->first();
             $card->refresh();
 
             if (! $card->isDraft()) {
                 throw ValidationException::withMessages(['card' => 'This card is posted already.']);
             }
+
+            $dtrs = $this->finalDtrsWithoutPay($card->employee_id);
 
             $lines = $card->lines()->get();
 
@@ -149,6 +153,7 @@ final class LeaveCards
             $employees = collect([$card->employee]);
             $this->posting->grantYear($employees, $card->year);
             $this->posting->repostYearEnd($employees, $card->year);
+            $this->correctDtrCredits($card->employee_id, $dtrs);
 
             activity()->performedOn($card)->event('posted')->log("Posted the {$card->year} leave card");
         });
@@ -215,6 +220,11 @@ final class LeaveCards
      */
     private function cardFor(Employee $employee, int $year): LeaveCard
     {
+        // Posting grants the year, and the year end reads the latest grant: next year's card would stop this year's end for everyone.
+        if ($year > today()->year) {
+            throw ValidationException::withMessages(['posted_on' => "The {$year} card opens in {$year}."]);
+        }
+
         $draft = LeaveCard::draftFor($employee);
 
         if ($draft !== null && $draft->year !== $year) {
@@ -441,8 +451,9 @@ final class LeaveCards
      *
      * @param  array{VL: string, SL: string}  $before
      * @param  array{VL: string, SL: string}  $after
+     * @param  array<int, string>  $dtrs  each final DTR's days without pay before the change
      */
-    private function afterChange(LeaveCard $card, array $before, array $after): void
+    private function afterChange(LeaveCard $card, array $before, array $after, array $dtrs): void
     {
         $balances = $this->ledger->balances($card->employee);
 
@@ -453,5 +464,50 @@ final class LeaveCards
         }
 
         $this->posting->repostYearEnd(collect([$card->employee]), $card->year);
+        $this->correctDtrCredits($card->employee_id, $dtrs);
+    }
+
+    /**
+     * The line and its card read again under the employee's lock, so a card
+     * posted meanwhile is seen as posted.
+     *
+     * @return array{LeaveCardLine, LeaveCard}
+     */
+    private function lockedLine(LeaveCardLine $line): array
+    {
+        $employeeId = LeaveCard::query()->whereKey($line->leave_card_id)->value('employee_id');
+        Employee::query()->whereKey($employeeId)->lockForUpdate()->first();
+        $line = LeaveCardLine::query()->with('card.employee')->findOrFail($line->getKey());
+
+        return [$line, $line->card];
+    }
+
+    /**
+     * Each final DTR's days without pay. Card rows count by date, so a line
+     * dated before a Final changes what that Final took below zero.
+     *
+     * @return array<int, string> DTR id → days
+     */
+    private function finalDtrsWithoutPay(int $employeeId): array
+    {
+        return $this->deduction->withoutPayMany(DtrUpload::query()->where('employee_id', $employeeId)->whereNotNull('finalized_at')->get());
+    }
+
+    /**
+     * Sets right the credit of each month whose final DTR's days without pay
+     * the change moved, as marking it final does (final review, 2026-12-18).
+     *
+     * @param  array<int, string>  $before  from finalDtrsWithoutPay() before the change
+     */
+    private function correctDtrCredits(int $employeeId, array $before): void
+    {
+        foreach ($this->finalDtrsWithoutPay($employeeId) as $uploadId => $days) {
+            $change = bcsub($days, $before[$uploadId] ?? '0.000', 3);
+
+            if (bccomp($change, '0', 3) !== 0) {
+                $upload = DtrUpload::query()->findOrFail($uploadId);
+                $this->posting->correctCreditsForDtr($upload, $change, DtrUploadInfolist::month($upload).' DTR: days without pay after the leave card changed');
+            }
+        }
     }
 }

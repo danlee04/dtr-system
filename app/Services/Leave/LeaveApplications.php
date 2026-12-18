@@ -344,6 +344,10 @@ final class LeaveApplications
      * year end was posted. HR files such leave late, from the leave card;
      * the year end is posted again after it (HR, 2026-12-18).
      *
+     * VL and SL carry over, so leave taken since then has drawn on the same
+     * days: they pay no more than is left today, or the balance would go
+     * below zero (final review, 2026-12-18).
+     *
      * @return array<string, string> leave type code → days
      */
     private function balancesFor(Employee $employee, CarbonImmutable $to): array
@@ -353,6 +357,7 @@ final class LeaveApplications
         }
 
         $balances = $this->ledger->balances($employee, CarbonImmutable::create($to->year, 12, 31));
+        $today = $this->ledger->balances($employee);
         $yearEnd = $employee->leaveLedgerEntries()
             ->whereIn('kind', [LedgerKind::ForcedLeave, LedgerKind::Lapse])
             ->where('period', (string) $to->year)
@@ -360,6 +365,13 @@ final class LeaveApplications
 
         foreach ($yearEnd as $row) {
             $balances[$row->leave_type->value] = bcsub($balances[$row->leave_type->value], $row->days, 3);
+            $today[$row->leave_type->value] = bcsub($today[$row->leave_type->value], $row->days, 3);
+        }
+
+        foreach ([LeaveType::Vacation->value, LeaveType::Sick->value] as $code) {
+            if (bccomp($today[$code], $balances[$code], 3) < 0) {
+                $balances[$code] = $today[$code];
+            }
         }
 
         return $balances;

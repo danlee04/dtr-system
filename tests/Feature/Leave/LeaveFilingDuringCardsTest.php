@@ -111,6 +111,19 @@ class LeaveFilingDuringCardsTest extends TestCase
         $this->assertSame('3.000', app(LeaveLedger::class)->balance($this->employee, LeaveType::SpecialPrivilege));
     }
 
+    public function test_late_vacation_leave_is_paid_only_from_what_is_left_today(): void
+    {
+        // VL 4.500 on 31 December with the October to December credits; 0.500 left after January's 4 days.
+        $this->opening('0.750');
+        $this->travelTo('2027-01-10 08:00');
+        $this->file($this->employee, ['date_from' => '2027-01-11', 'date_to' => '2027-01-14']);
+
+        $late = $this->file($this->employee, ['date_from' => '2026-11-16', 'date_to' => '2026-11-18']);
+
+        $this->assertSame('0.500', $late->days_with_pay);
+        $this->assertSame('2.500', $late->days_without_pay);
+    }
+
     public function test_late_vacation_leave_reposts_the_forced_leave(): void
     {
         $this->opening('15.000');

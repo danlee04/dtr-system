@@ -45,6 +45,12 @@ final class LeaveCardRows
                 && $row->leave_card_line_id === null
                 && ($row->kind === LedgerKind::Opening || str_starts_with((string) $row->posting_key, 'opening-fix:')));
 
+        // No reopen on the card (HR, 2026-12-18): a reopen gives back what the Finals before it took, so it and they go together.
+        $lastReopen = $rows->where('kind', LedgerKind::DtrReopened)->groupBy('dtr_upload_id')->map(fn ($reopens): int => $reopens->max('id'));
+        $rows = $rows->reject(fn (LeaveLedgerEntry $row): bool => $row->dtr_upload_id !== null
+            && in_array($row->kind, [LedgerKind::DtrReopened, LedgerKind::DtrDeduction], true)
+            && $row->id <= ($lastReopen[$row->dtr_upload_id] ?? 0));
+
         $newYear = CarbonImmutable::create($year, 1, 1);
         $before = $rows->filter(fn (LeaveLedgerEntry $row): bool => $row->posted_on->lessThan($newYear) && ! in_array($row->leave_card_line_id, $cardLineIds, true));
         $balance = ['VL' => self::sum($before, LeaveType::Vacation), 'SL' => self::sum($before, LeaveType::Sick)];
@@ -116,9 +122,10 @@ final class LeaveCardRows
             ->where('created_at', '<=', $card->posted_at);
 
         return [
+            // Marked final again after the card, a DTR draws on the card's balance: HR has done what the callout asks.
             'dtrs' => DtrUpload::query()
                 ->where('employee_id', $card->employee_id)
-                ->whereNotNull('finalized_at')
+                ->where('finalized_at', '<=', $card->posted_at)
                 ->whereHas('ledgerEntries', $drawnBefore(LedgerKind::DtrDeduction))
                 ->orderBy('period_start')
                 ->get(),
