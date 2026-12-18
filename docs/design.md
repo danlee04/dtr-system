@@ -635,12 +635,16 @@ HR types each employee's Excel leave card here (HR, 2026-12-18; `LeaveCards`,
      and, on a draft, **Post card** on the right.
   2. One row: the Year select and **Print** at the left; today's VL, SL, SPL
      and WL at the right, each in a white pill, a balance below zero in red.
-     Print opens HRM-41 in a new tab (`leave.card-print`): Letter, landscape,
-     the DOH and DTRC Caraga heading with the seal, "EMPLOYEE'S LEAVE CARD"
-     (with a boxed "DRAFT" on a draft), Name, Office, Year, Position, ETD and
-     Status, the eleven columns with their heading repeated on every page and
-     no row split across pages, and at each page's foot the document box
-     (Doc. Code, Effectivity Date, Revision No.) and the page number.
+     Print opens HRM-41 in a new tab (`leave.card-print`), laid out as HR's
+     Excel template: A4, portrait, Calibri; the DOH seal at the left and the
+     DTRC Caraga logo at the right of the heading (the agency line in capitals
+     and bold), "EMPLOYEE'S LEAVE CARD" (with a boxed "DRAFT" on a draft);
+     Name and Office, then Position, ETD and Status, each value bold and
+     underlined; the eleven columns (subheads EARNED, ABS UND. W/P, BALANCE,
+     ABS UNP. WOP) with a heavy rule under the heading, the heading repeated
+     on every page and no row split across pages; at each page's foot the
+     document box (Doc. Code, Effectivity Date, Revision No., Page No. as
+     01, 02 …) stacked at the left and the ISO 9001:2015 mark beside it.
   3. On a draft, an amber callout: "Draft: these lines do not count yet. Post
      the card when it matches the Excel card." When a posted card left VL or SL
      below zero, a red callout lists the DTRs and applications charged against

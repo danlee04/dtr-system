@@ -10,21 +10,26 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Leave card — {{ $employee->full_name }} — {{ $year }}</title>
+    {{-- HR's HRM-41 as its Excel template lays it out (HR, 2026-12-18): A4 portrait, the
+         sizes of the sheet printed at its 74%, the document box and ISO mark at each page's foot. --}}
     <style>
-        /* HRM-41 on Letter, landscape; the document box at the foot of every page. */
         @page {
-            size: letter landscape;
-            margin: 0.4in 0.4in 0.55in;
+            size: A4 portrait;
+            margin: 0.45in 0.45in 1.15in;
 
             @bottom-left {
-                content: "Doc. Code: {{ $form['doc_code'] }}     Effectivity Date: {{ $form['effectivity'] }}     Revision No.: {{ $form['revision'] }}";
-                font: 8pt Arial, sans-serif;
+                content: "Doc. Code:  {{ $form['doc_code'] }}\A Effectivity Date: {{ $form['effectivity'] }}\A Revision No.: {{ $form['revision'] }}\A Page No.: " counter(page, decimal-leading-zero);
+                vertical-align: top;
+                padding-top: 0.15in;
+                font: 6.5pt/1.35 Calibri, Carlito, Arial, sans-serif;
                 white-space: pre;
             }
 
-            @bottom-right {
-                content: "Page No.: " counter(page);
-                font: 8pt Arial, sans-serif;
+            @bottom-center {
+                content: "";
+                width: 28mm;
+                height: 0.95in;
+                background: url("{{ asset('images/iso-9001-2015.png') }}") no-repeat left 0.1in / 28mm auto;
             }
         }
 
@@ -39,8 +44,8 @@
         body {
             margin: 0;
             color: #000;
-            font-family: Arial, sans-serif;
-            font-size: 8.5pt;
+            font-family: Calibri, Carlito, Arial, sans-serif;
+            font-size: 8pt;
             line-height: 1.25;
         }
 
@@ -66,67 +71,86 @@
         }
 
         .sheet {
-            width: 10.2in;
+            width: 8.27in;
             margin: 0 auto 24px;
-            padding: 0.3in;
+            padding: 0.45in;
             background: #fff;
             box-shadow: 0 1px 4px rgb(0 0 0 / 0.2);
         }
 
+        /* The DOH seal at the left, DTRC Caraga's at the right, the heading between them. */
         .head {
             display: grid;
-            grid-template-columns: 18mm 1fr 18mm;
-            align-items: center;
+            grid-template-columns: 24mm 1fr 24mm;
+            align-items: start;
             text-align: center;
         }
 
-        .head img {
-            width: 16mm;
-            height: 16mm;
+        .head .doh {
+            width: 19mm;
+            justify-self: center;
         }
 
-        .head p {
-            font-size: 9pt;
+        .head .trc {
+            width: 23mm;
+            justify-self: center;
         }
 
-        .head .agency {
+        .republic,
+        .address {
+            font-size: 6.5pt;
+        }
+
+        .department {
+            font-size: 7.5pt;
+        }
+
+        .agency {
+            font-size: 8.5pt;
             font-weight: 700;
         }
 
         h1 {
-            margin-top: 3mm;
-            font-size: 12pt;
-            letter-spacing: 0.04em;
-        }
-
-        .draft {
-            margin-left: 3mm;
-            padding: 0 2mm;
-            border: 1px solid #000;
+            margin-top: 3.5mm;
             font-size: 9pt;
         }
 
+        .draft {
+            margin-left: 2mm;
+            padding: 0 1.5mm;
+            border: 1px solid #000;
+            font-size: 8pt;
+        }
+
+        /* Name and Office, then Position, ETD and Status, each value underlined as on the sheet. */
         .fields {
             display: grid;
-            grid-template-columns: 2fr 2fr 1fr;
-            gap: 1.5mm 6mm;
+            grid-template-columns: auto 2.2fr auto 1fr auto 1fr;
+            gap: 2mm 2mm;
+            align-items: end;
             margin: 4mm 0 3mm;
         }
 
-        .fields span {
+        .fields .value {
+            min-height: 1.3em;
+            border-bottom: 1px solid #000;
             font-weight: 700;
+        }
+
+        .fields .wide {
+            grid-column: span 3;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
+            table-layout: fixed;
         }
 
         th,
         td {
-            padding: 1mm 1.2mm;
+            padding: 0.6mm 1mm;
             border: 1px solid #000;
-            vertical-align: top;
         }
 
         th {
@@ -134,6 +158,19 @@
             font-weight: 700;
             text-align: center;
             vertical-align: middle;
+        }
+
+        thead tr:first-child th {
+            height: 7mm;
+        }
+
+        thead tr:last-child th,
+        thead th[rowspan] {
+            border-bottom-width: 2px;
+        }
+
+        thead tr:last-child th {
+            height: 11mm;
         }
 
         thead {
@@ -144,14 +181,14 @@
             break-inside: avoid;
         }
 
+        .particulars {
+            text-align: center;
+        }
+
         .num {
             text-align: right;
             font-variant-numeric: tabular-nums;
             white-space: nowrap;
-        }
-
-        .bal {
-            font-weight: 700;
         }
 
         .date {
@@ -162,6 +199,7 @@
             padding: 6mm;
             text-align: center;
         }
+
 
         @media print {
             html {
@@ -185,46 +223,58 @@
 <body>
     <div class="toolbar">
         <button type="button" onclick="window.print()">Print</button>
-        <span>Print on Letter, landscape.</span>
+        <span>Print on A4, portrait.</span>
     </div>
 
     <main class="sheet">
         <header class="head">
-            <img src="{{ asset('images/trc-caraga-logo.png') }}" alt="DTRC Caraga logo">
+            <img class="doh" src="{{ asset('images/doh-seal.jpg') }}" alt="Department of Health seal">
             <div>
-                <p>Republic of the Philippines</p>
-                <p>Department of Health</p>
-                <p class="agency">Treatment and Rehabilitation Center-Caraga</p>
-                <p>Brgy. Anomar, Surigao City</p>
+                <p class="republic">Republic of the Philippines</p>
+                <p class="department">Department of Health</p>
+                <p class="agency">TREATMENT AND REHABILITATION CENTER-CARAGA</p>
+                <p class="address">Brgy. Anomar, Surigao City</p>
                 <h1>EMPLOYEE'S LEAVE CARD @if ($isDraft)<span class="draft">DRAFT</span>@endif</h1>
             </div>
-            <span></span>
+            <img class="trc" src="{{ asset('images/trc-caraga-logo.png') }}" alt="DTRC Caraga logo">
         </header>
 
         <div class="fields">
-            <p><span>Name:</span> {{ $employee->full_name }}</p>
-            <p><span>Office:</span> {{ $employee->office?->name }}</p>
-            <p><span>Year:</span> {{ $year }}</p>
-            <p><span>Position:</span> {{ $employee->position }}</p>
-            <p><span>ETD:</span> {{ $employee->date_hired?->format('m/d/Y') }}</p>
-            <p><span>Status:</span> {{ $employee->employment_status?->getLabel() }}</p>
+            <span>Name:</span>
+            <span class="value">{{ $employee->full_name }}</span>
+            <span>Office:</span>
+            <span class="value wide">{{ $employee->office?->name }}</span>
+            <span>Position:</span>
+            <span class="value">{{ $employee->position }}</span>
+            <span>ETD:</span>
+            <span class="value">{{ $employee->date_hired?->format('m/d/Y') }}</span>
+            <span>Status:</span>
+            <span class="value">{{ $employee->employment_status?->getLabel() }}</span>
         </div>
 
         <table>
+            <colgroup>
+                <col style="width: 9%">
+                <col style="width: 17%">
+                @for ($i = 0; $i < 8; $i++)
+                    <col style="width: 7.5%">
+                @endfor
+                <col style="width: 14%">
+            </colgroup>
             <thead>
                 <tr>
-                    <th rowspan="2" style="width: 8%">PERIOD</th>
-                    <th rowspan="2" style="width: 18%">PARTICULARS</th>
+                    <th rowspan="2">PERIOD</th>
+                    <th rowspan="2">PARTICULARS</th>
                     <th colspan="4">VACATION LEAVE</th>
                     <th colspan="4">SICK LEAVE</th>
-                    <th rowspan="2" style="width: 18%">REMARKS</th>
+                    <th rowspan="2">REMARKS</th>
                 </tr>
                 <tr>
                     @foreach (['VL', 'SL'] as $code)
                         <th>EARNED</th>
                         <th>ABS UND. W/P</th>
                         <th>BALANCE</th>
-                        <th>ABS UND. WOP</th>
+                        <th>ABS UNP. WOP</th>
                     @endforeach
                 </tr>
             </thead>
@@ -232,14 +282,14 @@
                 @forelse ($lines as $line)
                     <tr>
                         <td class="date">{{ $line->period->format('m/d/Y') }}</td>
-                        <td>{{ $line->particulars }}</td>
+                        <td class="particulars">{{ $line->particulars }}</td>
                         <td class="num">{{ $figure($line->vlEarned) }}</td>
                         <td class="num">{{ $figure($line->vlWithPay) }}</td>
-                        <td class="num bal">{{ $line->vlBalance }}</td>
+                        <td class="num">{{ $line->vlBalance }}</td>
                         <td class="num">{{ $figure($line->vlWithoutPay) }}</td>
                         <td class="num">{{ $figure($line->slEarned) }}</td>
                         <td class="num">{{ $figure($line->slWithPay) }}</td>
-                        <td class="num bal">{{ $line->slBalance }}</td>
+                        <td class="num">{{ $line->slBalance }}</td>
                         <td class="num">{{ $figure($line->slWithoutPay) }}</td>
                         <td>{{ $line->remarks }}</td>
                     </tr>
@@ -251,6 +301,7 @@
             </tbody>
         </table>
     </main>
+
 </body>
 
 </html>

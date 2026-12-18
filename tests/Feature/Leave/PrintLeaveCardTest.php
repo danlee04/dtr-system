@@ -30,11 +30,14 @@ class PrintLeaveCardTest extends TestCase
     {
         $this->get(route('leave-cards.print', [$this->employee, 2026]))
             ->assertOk()
-            ->assertSeeInOrder(['Republic of the Philippines', 'Department of Health', 'Treatment and Rehabilitation Center-Caraga', 'Brgy. Anomar, Surigao City', "EMPLOYEE'S LEAVE CARD", 'DRAFT'], false)
-            ->assertSee('Dela Cruz, Juan')
-            ->assertSee('01/06/2020')
+            // HR's Excel template, 2026-12-18: both seals, the heading in this order, the ISO mark in the foot.
+            ->assertSeeInOrder(['doh-seal.jpg', 'Republic of the Philippines', 'Department of Health', 'TREATMENT AND REHABILITATION CENTER-CARAGA', 'Brgy. Anomar, Surigao City', "EMPLOYEE'S LEAVE CARD", 'DRAFT', 'trc-caraga-logo.png'], false)
+            ->assertSeeInOrder(['Name:', 'Dela Cruz, Juan', 'Office:', 'Position:', 'ETD:', '01/06/2020', 'Status:'], false)
+            ->assertSeeInOrder(['PERIOD', 'PARTICULARS', 'VACATION LEAVE', 'SICK LEAVE', 'REMARKS', 'EARNED', 'ABS UND. W/P', 'BALANCE', 'ABS UNP. WOP'], false)
             ->assertSee('Balance as of 12/31/2025')
-            ->assertSee('Doc. Code: HRM-41');
+            ->assertSee('iso-9001-2015.png')
+            ->assertSee('Doc. Code:  HRM-41')
+            ->assertSee('decimal-leading-zero');
     }
 
     public function test_an_employee_cannot_print_a_card(): void
