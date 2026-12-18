@@ -42,6 +42,13 @@ class LeaveApplicationsTest extends TestCase
         }
     }
 
+    public function test_emergency_leave_draws_vacation_leave(): void
+    {
+        $application = $this->fileLeave(['leave_type' => 'EL']);
+
+        $this->assertSame(['VL' => '-2.000'], $application->ledgerEntries->mapWithKeys(fn (LeaveLedgerEntry $row): array => [$row->leave_type->value => $row->days])->all());
+    }
+
     public function test_filing_deducts_the_balance_at_once(): void
     {
         $application = $this->fileLeave();

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Leave;
 
+use App\Enums\LeaveApplicationStatus;
 use App\Enums\LedgerKind;
 use App\Models\Employee;
+use App\Models\LeaveApplication;
 use App\Models\LeaveLedgerEntry;
 use App\Services\Leave\LeaveLedger;
 use App\Services\Leave\LeavePosting;
@@ -20,6 +22,29 @@ class YearEndPostingTest extends TestCase
         $employee = Employee::factory()->create();
         $this->opening($employee, 'VL', '7.500');   // + November's 1.250 on Nov 30 and December's on Dec 31 = 10.000 on Dec 31
         $this->opening($employee, 'FL', '2.000');
+
+        $this->runPosting('2027-01-01');
+
+        $this->assertSame(['2026-12-31 VL -3.000'], $this->rows($employee, LedgerKind::ForcedLeave));
+    }
+
+    public function test_emergency_leave_counts_toward_the_five_forced_days(): void
+    {
+        $employee = Employee::factory()->create();
+        $this->opening($employee, 'VL', '15.000');
+        $application = LeaveApplication::factory()->for($employee)->create([
+            'leave_type' => 'EL',
+            'date_from' => '2026-11-10',
+            'date_to' => '2026-11-11',
+            'status' => LeaveApplicationStatus::Approved,
+        ]);
+        LeaveLedgerEntry::factory()->for($employee)->create([
+            'leave_type' => 'VL',
+            'days' => '-2.000',
+            'kind' => LedgerKind::Application,
+            'posted_on' => '2026-11-09',
+            'leave_application_id' => $application->id,
+        ]);
 
         $this->runPosting('2027-01-01');
 

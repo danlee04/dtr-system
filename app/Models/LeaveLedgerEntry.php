@@ -27,6 +27,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'posting_key',
     'leave_application_id',
     'dtr_upload_id',
+    'leave_card_line_id',
     'remarks',
     'created_by_user_id',
 ])]
@@ -51,6 +52,12 @@ class LeaveLedgerEntry extends Model
     public function dtrUpload(): BelongsTo
     {
         return $this->belongsTo(DtrUpload::class);
+    }
+
+    /** @return BelongsTo<LeaveCardLine, $this> */
+    public function leaveCardLine(): BelongsTo
+    {
+        return $this->belongsTo(LeaveCardLine::class);
     }
 
     /** @return BelongsTo<User, $this> */

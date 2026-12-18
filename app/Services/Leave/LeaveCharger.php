@@ -16,6 +16,7 @@ final class LeaveCharger
     private const array SOURCES = [
         'VL' => ['VL'],
         'FL' => ['VL'],
+        'EL' => ['VL'],
         'SL' => ['SL', 'VL'],
         'SPL' => ['SPL'],
         'WL' => ['WL'],

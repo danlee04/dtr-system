@@ -29,7 +29,7 @@ final class LeaveDayCounter
      *
      * @throws ValidationException keyed date_from, date_to or coverage
      */
-    public function count(Employee $employee, LeaveType $type, CarbonImmutable $from, CarbonImmutable $to, LeaveCoverage $coverage, CarbonImmutable $start): array
+    public function count(Employee $employee, LeaveType $type, CarbonImmutable $from, CarbonImmutable $to, LeaveCoverage $coverage, CarbonImmutable $start, bool $previousYearAllowed = false): array
     {
         $from = $from->startOfDay();
         $to = $to->startOfDay();
@@ -50,11 +50,14 @@ final class LeaveDayCounter
             throw ValidationException::withMessages(['date_from' => "Leave before {$start->format('M j, Y')} belongs in the opening balance."]);
         }
 
-        if (in_array($type, [LeaveType::SpecialPrivilege, LeaveType::Wellness], true) && ($from->year !== today()->year || $to->year !== today()->year)) {
-            throw ValidationException::withMessages(['date_from' => "{$type->getLabel()} is filed for dates in ".today()->year.' only.']);
+        // HR may file last year's, typed late from the leave card (HR, 2026-12-18); one year per application.
+        $years = $previousYearAllowed ? [today()->year, today()->year - 1] : [today()->year];
+
+        if (in_array($type, [LeaveType::SpecialPrivilege, LeaveType::Wellness], true) && (! in_array($from->year, $years, true) || $to->year !== $from->year)) {
+            throw ValidationException::withMessages(['date_from' => "{$type->getLabel()} is filed for dates in ".implode(' or ', array_reverse($years)).' only.']);
         }
 
-        $days = $type->isTracked() || $type === LeaveType::Forced
+        $days = $type->isTracked() || in_array($type, [LeaveType::Forced, LeaveType::Emergency], true)
             ? $this->scheduled($employee, $type, $from, $to)
             : $this->calendar($employee, $from, $to);
 

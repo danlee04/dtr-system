@@ -2028,6 +2028,171 @@
         line-height: 1.25rem;
     }
 
+    /* ==== The leave card (HR, 2026-12-18): HRM-41's columns from 1280px, one block a line under it ==== */
+
+    /* One column no wider than the page: the table's own width must not stretch it. */
+    .dtr-card {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: calc(var(--spacing) * 4);
+    }
+
+    /* The year at the left, today's balances at the right; they stack on a narrow screen. */
+    .dtr-card-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(var(--spacing) * 3);
+    }
+
+    .dtr-card-balances {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(var(--spacing) * 2);
+    }
+
+    .dtr-card-balances > div {
+        display: flex;
+        align-items: baseline;
+        gap: 0.375rem;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid color-mix(in oklab, var(--gray-950) 10%, transparent);
+        border-radius: var(--radius-lg);
+        background-color: var(--color-white);
+    }
+
+    .dtr-card-balances dt {
+        font-size: var(--text-xs);
+        font-weight: 600;
+        color: var(--gray-500);
+    }
+
+    .dtr-card-balances dd {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Below zero: red, and the callout under it says why in words. */
+    .dtr-card-balances dd.is-negative {
+        color: var(--danger-600);
+    }
+
+    .dtr-card-sources {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
+        font-size: 0.875rem;
+    }
+
+    .dtr-card-sources a {
+        color: var(--primary-700);
+        font-weight: 500;
+    }
+
+    .dtr-card-sources a:hover,
+    .dtr-card-sources a:focus-visible {
+        text-decoration: underline;
+    }
+
+    .dtr-card-date {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dtr-card-balance {
+        font-weight: 600;
+    }
+
+    /* Particulars and remarks as HR typed them: a long run like "04/06-04/08/2026" breaks rather than widen the table. */
+    .dtr-card-text {
+        min-width: 6rem;
+        overflow-wrap: anywhere;
+    }
+
+    .dtr-card-actions {
+        display: flex;
+        gap: 0.75rem;
+        white-space: nowrap;
+    }
+
+    /* The system's own lines: tinted, and named, so the tint is not the only sign. */
+    .dtr-card-table tr.is-system td {
+        background-color: var(--gray-50);
+    }
+
+    .dtr-card-system {
+        font-size: var(--text-xs);
+        color: var(--gray-500);
+    }
+
+    .dtr-card-blocks {
+        display: grid;
+        gap: calc(var(--spacing) * 3);
+    }
+
+    .dtr-card-block {
+        display: grid;
+        gap: 0.5rem;
+        padding: 0.75rem;
+        border: 1px solid color-mix(in oklab, var(--gray-950) 10%, transparent);
+        border-radius: 0.75rem;
+        background-color: var(--color-white);
+    }
+
+    .dtr-card-block.is-system {
+        background-color: var(--gray-50);
+    }
+
+    .dtr-card-block-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.25rem 0.75rem;
+        font-size: 0.875rem;
+    }
+
+    .dtr-card-block-remarks {
+        color: var(--gray-500);
+    }
+
+    /* VL and SL, each a row of four figures with their names over them. */
+    .dtr-card-block-figures {
+        display: grid;
+        grid-template-columns: 2rem repeat(4, minmax(0, 1fr));
+        gap: 0.25rem 0.5rem;
+        font-size: 0.875rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .dtr-card-block-figures dt {
+        align-self: end;
+        font-weight: 600;
+    }
+
+    .dtr-card-block-figures dd {
+        display: grid;
+        text-align: end;
+    }
+
+    .dtr-card-block-figures dd span {
+        font-size: var(--text-xs);
+        color: var(--gray-500);
+    }
+
+    /* From 1280px, HRM-41's columns; under it, the blocks: at 1024px the columns left Particulars a word wide. */
+    @media (min-width: 80rem) {
+        .dtr-card-blocks {
+            display: none;
+        }
+    }
+
+    @media (max-width: 79.999rem) {
+        .dtr-card-table {
+            display: none;
+        }
+    }
+
 /* ==== The dashboards (was filament.dashboard-styles) ==== */
 
     .dtr-dash {

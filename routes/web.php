@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\PrintLeaveApplicationController;
+use App\Http\Controllers\PrintLeaveCardController;
 use Illuminate\Support\Facades\Route;
 
 // Every screen is the Filament panel, starting at `/`. These are the plain
@@ -8,4 +9,5 @@ use Illuminate\Support\Facades\Route;
 // once its password changes, as the panel's own middleware does.
 Route::middleware(['auth', 'auth.session'])->group(function (): void {
     Route::get('/leave-applications/{leaveApplication}/print', PrintLeaveApplicationController::class)->name('leave-applications.print');
+    Route::get('/leave-cards/{employee}/{year}/print', PrintLeaveCardController::class)->whereNumber('year')->name('leave-cards.print');
 });

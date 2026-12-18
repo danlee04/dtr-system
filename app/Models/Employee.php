@@ -159,6 +159,12 @@ class Employee extends Model
         return $this->hasMany(LeaveLedgerEntry::class);
     }
 
+    /** @return HasMany<LeaveCard, $this> */
+    public function leaveCards(): HasMany
+    {
+        return $this->hasMany(LeaveCard::class);
+    }
+
     /**
      * "Dela Cruz, Juan S. Jr." — surname first, the way HR sorts and reads a
      * list.

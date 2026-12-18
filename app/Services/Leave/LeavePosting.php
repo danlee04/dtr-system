@@ -2,6 +2,7 @@
 
 namespace App\Services\Leave;
 
+use App\Enums\CardLineKind;
 use App\Enums\EmploymentStatus;
 use App\Enums\LeaveApplicationStatus;
 use App\Enums\LeaveType;
@@ -9,9 +10,11 @@ use App\Enums\LedgerKind;
 use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
+use App\Models\LeaveCardLine;
 use App\Models\LeaveLedgerEntry;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -115,6 +118,51 @@ final class LeavePosting
             ->where('kind', LedgerKind::YearlyGrant)
             ->where('period', '>', (string) $year)
             ->exists();
+    }
+
+    /**
+     * The year's SPL and Wellness grant for these employees, as 1 January
+     * gives it. Posting a leave card gives the year it covers, which the
+     * system never granted when the card's year began before the start.
+     *
+     * @param  SupportCollection<int, Employee>  $employees
+     */
+    public function grantYear(SupportCollection $employees, int $year): int
+    {
+        return $this->postYearlyGrant(Collection::make($employees->all()), $year);
+    }
+
+    /**
+     * Takes back the year's forced leave and lapse of these employees, so
+     * they can be posted again from what changed.
+     *
+     * @param  SupportCollection<int, Employee>  $employees
+     */
+    public function clearYearEnd(SupportCollection $employees, int $year): void
+    {
+        LeaveLedgerEntry::query()
+            ->whereIn('employee_id', $employees->pluck('id')->all())
+            ->whereIn('kind', [LedgerKind::ForcedLeave, LedgerKind::Lapse])
+            ->where('period', (string) $year)
+            ->delete();
+    }
+
+    /**
+     * Posts the year's forced leave and lapse again for these employees,
+     * when the year is closed: a leave card typed or a leave filed after 31
+     * December changes the VL taken and the SPL and Wellness left.
+     *
+     * @param  SupportCollection<int, Employee>  $employees
+     */
+    public function repostYearEnd(SupportCollection $employees, int $year): int
+    {
+        if (! $this->isYearClosed($year)) {
+            return 0;
+        }
+
+        $this->clearYearEnd($employees, $year);
+
+        return $this->postYearEnd(Collection::make($employees->all()), $year);
     }
 
     /** The month after the last credited one, never before the start. */
@@ -228,12 +276,24 @@ final class LeavePosting
      * The VL days each employee took in the year, toward the five: the VL
      * drawn by VL and forced-leave applications that start in the year and
      * are not cancelled, plus the opening FL row (the days taken before the
-     * system started).
+     * system started), plus the VL, FL and EL HR typed on posted leave cards,
+     * less what those cards give back.
      *
      * @return array<int, string> employee id → days
      */
     private function vlTakenIn(int $year): array
     {
+        $carded = LeaveCardLine::query()
+            ->join('leave_cards', 'leave_cards.id', '=', 'leave_card_lines.leave_card_id')
+            ->whereNotNull('leave_cards.posted_at')
+            ->whereIn('leave_card_lines.kind', [CardLineKind::Leave, CardLineKind::Returned])
+            ->whereIn('leave_card_lines.leave_type', [LeaveType::Vacation, LeaveType::Forced, LeaveType::Emergency])
+            ->whereYear('leave_card_lines.posted_on', $year)
+            ->selectRaw('leave_cards.employee_id, sum(leave_card_lines.vl_with_pay - leave_card_lines.vl_earned) as total')
+            ->groupBy('leave_cards.employee_id')
+            ->toBase()
+            ->pluck('total', 'employee_id');
+
         $openings = LeaveLedgerEntry::query()
             ->where('kind', LedgerKind::Opening)
             ->where('leave_type', LeaveType::Forced)
@@ -247,7 +307,7 @@ final class LeavePosting
             ->join('leave_applications', 'leave_applications.id', '=', 'leave_ledger_entries.leave_application_id')
             ->where('leave_ledger_entries.kind', LedgerKind::Application)
             ->where('leave_ledger_entries.leave_type', LeaveType::Vacation)
-            ->whereIn('leave_applications.leave_type', [LeaveType::Vacation, LeaveType::Forced])
+            ->whereIn('leave_applications.leave_type', [LeaveType::Vacation, LeaveType::Forced, LeaveType::Emergency])
             ->whereIn('leave_applications.status', LeaveApplicationStatus::standing())
             ->whereYear('leave_applications.date_from', $year)
             ->selectRaw('leave_ledger_entries.employee_id, sum(leave_ledger_entries.days) as total')
@@ -266,12 +326,17 @@ final class LeavePosting
             $taken[$employeeId] = bcsub($taken[$employeeId] ?? '0', number_format((float) $total, 3, '.', ''), 3);
         }
 
+        foreach ($carded as $employeeId => $total) {
+            $taken[$employeeId] = bcadd($taken[$employeeId] ?? '0', number_format((float) $total, 3, '.', ''), 3);
+        }
+
         return $taken;
     }
 
     /**
      * Each employee's days without pay dated in the month, from applications
-     * that stand (not cancelled or disapproved), read from their breakdowns.
+     * that stand (not cancelled or disapproved), read from their breakdowns,
+     * and from the WOP columns of posted leave card lines dated in it.
      *
      * @return array<int, string> employee id → days
      */
@@ -293,6 +358,23 @@ final class LeavePosting
                 if (str_starts_with($date, $prefix)) {
                     $totals[$application->employee_id] = bcadd($totals[$application->employee_id] ?? '0', $day['without_pay'], 3);
                 }
+            }
+        }
+
+        $carded = LeaveCardLine::query()
+            ->join('leave_cards', 'leave_cards.id', '=', 'leave_card_lines.leave_card_id')
+            ->whereNotNull('leave_cards.posted_at')
+            ->whereDate('leave_card_lines.posted_on', '>=', $month->startOfMonth())
+            ->whereDate('leave_card_lines.posted_on', '<=', $month->endOfMonth())
+            ->when($employeeId !== null, fn ($query) => $query->where('leave_cards.employee_id', $employeeId))
+            ->selectRaw('leave_cards.employee_id, sum(leave_card_lines.vl_without_pay + leave_card_lines.sl_without_pay) as total')
+            ->groupBy('leave_cards.employee_id')
+            ->toBase()
+            ->pluck('total', 'employee_id');
+
+        foreach ($carded as $id => $total) {
+            if ((float) $total > 0) {
+                $totals[$id] = bcadd($totals[$id] ?? '0', number_format((float) $total, 3, '.', ''), 3);
             }
         }
 

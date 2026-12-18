@@ -41,4 +41,20 @@ return [
         'recommending_title' => 'Division Head',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | The printed leave card
+    |--------------------------------------------------------------------------
+    |
+    | HR's HRM-41, the employee's leave card: its document box, printed at
+    | the foot of every page.
+    |
+    */
+
+    'card' => [
+        'doc_code' => 'HRM-41',
+        'effectivity' => 'September 30, 2022',
+        'revision' => '0',
+    ],
+
 ];

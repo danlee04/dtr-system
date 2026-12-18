@@ -6,7 +6,8 @@ use Filament\Support\Contracts\HasLabel;
 
 /**
  * The leave types of CS Form No. 6, in the form's order, with Wellness Leave
- * added. They follow CSC rules, so a new type is a code change. Only four
+ * and Emergency Leave added (HR's leave card charges it to VL, 2026-12-18).
+ * They follow CSC rules, so a new type is a code change. Only four
  * carry a balance; the rest are recorded and deduct nothing.
  */
 enum LeaveType: string implements HasLabel
@@ -25,6 +26,7 @@ enum LeaveType: string implements HasLabel
     case SpecialEmergency = 'SEL';
     case Adoption = 'ADOPT';
     case Wellness = 'WL';
+    case Emergency = 'EL';
 
     public function getLabel(): string
     {
@@ -43,6 +45,7 @@ enum LeaveType: string implements HasLabel
             self::SpecialEmergency => 'Special Emergency (Calamity) Leave',
             self::Adoption => 'Adoption Leave',
             self::Wellness => 'Wellness Leave',
+            self::Emergency => 'Emergency Leave',
         };
     }
 
@@ -64,6 +67,7 @@ enum LeaveType: string implements HasLabel
             self::SpecialEmergency => 'Up to 5 days a year for an employee directly affected by a calamity in a declared area.',
             self::Adoption => 'For an employee who legally adopts a child (R.A. No. 8552). Ask HR about the days and requirements.',
             self::Wellness => '5 days a year for rest and wellness. Unused days do not carry over.',
+            self::Emergency => 'For an urgent personal or family matter that could not be filed ahead. Taken from your VL credits.',
         };
     }
 

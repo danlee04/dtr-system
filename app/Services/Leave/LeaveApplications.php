@@ -7,10 +7,14 @@ use App\Enums\LeaveCoverage;
 use App\Enums\LeaveDetail;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
+use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
+use App\Models\LeaveCard;
 use App\Services\EmployeeNotices;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -41,13 +45,31 @@ final class LeaveApplications
     {
         $start = $this->start();
         $this->posting->catchUp();
-        $balances = $this->ledger->balances($employee);
+        $balances = $this->balancesFor($employee, $to);
 
         foreach ($changing?->ledgerEntries()->where('kind', LedgerKind::Application)->get() ?? [] as $row) {
             $balances[$row->leave_type->value] = bcsub($balances[$row->leave_type->value], $row->days, 3);
         }
 
-        return $this->charger->charge($type, $this->counter->count($employee, $type, $from, $to, $coverage, $start), $balances);
+        return $this->charger->charge($type, $this->counter->count($employee, $type, $from, $to, $coverage, $start, self::staffFiling()), $balances);
+    }
+
+    /**
+     * The employee's Final DTRs whose period overlaps the application's
+     * dates. Their days were counted before the leave was filed, so HR
+     * reopens each and marks it final again for the days to count as leave.
+     *
+     * @return Collection<int, DtrUpload>
+     */
+    public function finalDtrsCovering(LeaveApplication $application): Collection
+    {
+        return DtrUpload::query()
+            ->where('employee_id', $application->employee_id)
+            ->whereNotNull('finalized_at')
+            ->whereDate('period_start', '<=', $application->date_to)
+            ->whereDate('period_end', '>=', $application->date_from)
+            ->orderBy('period_start')
+            ->get();
     }
 
     /**
@@ -69,6 +91,7 @@ final class LeaveApplications
         return DB::transaction(function () use ($employee, $start, $fields): LeaveApplication {
             Employee::query()->whereKey($employee->getKey())->lockForUpdate()->first();
 
+            self::refuseDraftCard($employee);
             $this->refuseOverlap($employee, $fields['date_from'], $fields['date_to'], $fields['coverage']);
 
             [$charge, $charged] = $this->charge($employee, $fields, $start);
@@ -80,8 +103,9 @@ final class LeaveApplications
                 'filed_by_user_id' => auth()->id(),
             ]);
 
-            $this->draw($application, $charge, today());
+            $this->draw($application, $charge, self::isEarlierYear($fields['date_to']) ? $fields['date_to'] : today());
             $this->posting->correctCredits($application);
+            $this->repostYearEnds($employee, [$fields['date_from']->year]);
 
             return $application;
         });
@@ -111,19 +135,23 @@ final class LeaveApplications
                 throw ValidationException::withMessages(['status' => 'Only a pending application can be changed.']);
             }
 
+            self::refuseDraftCard($employee);
             $this->refuseOverlap($employee, $fields['date_from'], $fields['date_to'], $fields['coverage'], except: $application);
 
             $before = $application->breakdown;
+            $yearBefore = $application->date_from->year;
             $drawn = $application->ledgerEntries()->where('kind', LedgerKind::Application)->get();
-            $postedOn = $drawn->first()->posted_on ?? today();
+            // An earlier year's rows carry its last day, not the filing day: moved to this year, they are dated today.
+            $postedOn = self::isEarlierYear($application->date_to) ? today() : ($drawn->first()->posted_on ?? today());
             // One by one, so each reaches the activity log.
             $drawn->each->delete();
 
             [$charge, $charged] = $this->charge($employee, $fields, $start);
 
             $application->update([...$fields, ...$charged]);
-            $this->draw($application, $charge, $postedOn);
+            $this->draw($application, $charge, self::isEarlierYear($fields['date_to']) ? $fields['date_to'] : $postedOn);
             $this->posting->correctCredits($application, $before);
+            $this->repostYearEnds($employee, [$yearBefore, $fields['date_from']->year]);
         });
     }
 
@@ -165,7 +193,7 @@ final class LeaveApplications
         $this->posting->catchUp();
 
         DB::transaction(function () use ($application, $reason): void {
-            Employee::withTrashed()->whereKey($application->employee_id)->lockForUpdate()->first();
+            $employee = Employee::withTrashed()->whereKey($application->employee_id)->lockForUpdate()->firstOrFail();
 
             // A second click that waited on the lock finds it already cancelled.
             self::refuseClosed($application->refresh());
@@ -180,6 +208,7 @@ final class LeaveApplications
             ]);
 
             $this->posting->correctCredits($application);
+            $this->repostYearEnds($employee, [$application->date_from->year]);
         });
 
         EmployeeNotices::leaveCancelled($application);
@@ -201,7 +230,7 @@ final class LeaveApplications
         $this->posting->catchUp();
 
         DB::transaction(function () use ($application, $reason): void {
-            Employee::withTrashed()->whereKey($application->employee_id)->lockForUpdate()->first();
+            $employee = Employee::withTrashed()->whereKey($application->employee_id)->lockForUpdate()->firstOrFail();
 
             if ($application->refresh()->status !== LeaveApplicationStatus::Pending) {
                 throw ValidationException::withMessages(['status' => 'Only a pending application can be disapproved.']);
@@ -217,6 +246,7 @@ final class LeaveApplications
             ]);
 
             $this->posting->correctCredits($application);
+            $this->repostYearEnds($employee, [$application->date_from->year]);
         });
 
         EmployeeNotices::leaveDisapproved($application);
@@ -291,10 +321,10 @@ final class LeaveApplications
      */
     private function charge(Employee $employee, array $fields, CarbonImmutable $start): array
     {
-        $balances = $this->ledger->balances($employee);
+        $balances = $this->balancesFor($employee, $fields['date_to']);
         $charge = $this->charger->charge(
             $fields['leave_type'],
-            $this->counter->count($employee, $fields['leave_type'], $fields['date_from'], $fields['date_to'], $fields['coverage'], $start),
+            $this->counter->count($employee, $fields['leave_type'], $fields['date_from'], $fields['date_to'], $fields['coverage'], $start, self::staffFiling()),
             $balances,
         );
 
@@ -306,6 +336,62 @@ final class LeaveApplications
             // For 7.A of the printed form, which certifies VL and SL only.
             'credits_at_filing' => ['VL' => $balances['VL'], 'SL' => $balances['SL']],
         ]];
+    }
+
+    /**
+     * The balances an application is charged against: today's, or for one
+     * that ends in an earlier year, that year's last day's, as before its
+     * year end was posted. HR files such leave late, from the leave card;
+     * the year end is posted again after it (HR, 2026-12-18).
+     *
+     * @return array<string, string> leave type code → days
+     */
+    private function balancesFor(Employee $employee, CarbonImmutable $to): array
+    {
+        if (! self::isEarlierYear($to)) {
+            return $this->ledger->balances($employee);
+        }
+
+        $balances = $this->ledger->balances($employee, CarbonImmutable::create($to->year, 12, 31));
+        $yearEnd = $employee->leaveLedgerEntries()
+            ->whereIn('kind', [LedgerKind::ForcedLeave, LedgerKind::Lapse])
+            ->where('period', (string) $to->year)
+            ->get();
+
+        foreach ($yearEnd as $row) {
+            $balances[$row->leave_type->value] = bcsub($balances[$row->leave_type->value], $row->days, 3);
+        }
+
+        return $balances;
+    }
+
+    /** @param  list<int>  $years */
+    private function repostYearEnds(Employee $employee, array $years): void
+    {
+        foreach (array_unique($years) as $year) {
+            $this->posting->repostYearEnd(collect([$employee]), $year);
+        }
+    }
+
+    private static function isEarlierYear(CarbonInterface $date): bool
+    {
+        return $date->year < today()->year;
+    }
+
+    /** HR and admins may do what an employee may not, such as file last year's SPL. */
+    private static function staffFiling(): bool
+    {
+        return auth()->user()?->isStaff() ?? false;
+    }
+
+    /** @throws ValidationException keyed employee_id, while HR is typing the employee's first leave card */
+    private static function refuseDraftCard(Employee $employee): void
+    {
+        if (LeaveCard::draftFor($employee) !== null) {
+            throw ValidationException::withMessages(['employee_id' => self::staffFiling()
+                ? "HR is updating this employee's leave card. Post it first."
+                : 'HR is updating your leave card.']);
+        }
     }
 
     /** Posts what the application draws from each balance. */

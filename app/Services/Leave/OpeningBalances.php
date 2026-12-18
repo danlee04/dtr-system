@@ -6,6 +6,7 @@ use App\Enums\EmploymentStatus;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
 use App\Models\Employee;
+use App\Models\LeaveCard;
 use App\Models\LeaveLedgerEntry;
 use App\Models\Office;
 use Carbon\CarbonImmutable;
@@ -99,6 +100,7 @@ final class OpeningBalances
         $openings = $this->openings($employees->modelKeys());
         $corrections = $this->corrections($employees->modelKeys());
         $locked = $this->locked($employees->modelKeys());
+        $carded = $this->carded($employees->modelKeys());
 
         /** @var list<array{Employee, string, string|null, LeaveLedgerEntry|null}> $changes */
         $changes = [];
@@ -131,6 +133,14 @@ final class OpeningBalances
                 }
 
                 $existing = $openings->get("opening:{$employee->id}:{$code}");
+
+                if (in_array($employee->id, $carded, true)) {
+                    if (bccomp($this->current($openings, $corrections, $employee->id, $code) ?? '0', $days ?? '0', 3) !== 0) {
+                        $errors[$cell] = "{$employee->full_name}'s opening is on the leave card. Change it there.";
+                    }
+
+                    continue;
+                }
 
                 if (! in_array($employee->id, $locked, true)) {
                     if ($existing?->days !== $days) {
@@ -230,6 +240,23 @@ final class OpeningBalances
         return LeaveLedgerEntry::query()
             ->whereIn('employee_id', $withOpening->all())
             ->where('kind', '!=', LedgerKind::Opening)
+            ->distinct()
+            ->pluck('employee_id')
+            ->all();
+    }
+
+    /**
+     * The employees whose posted leave card replaced the opening typed here
+     * (HR, 2026-12-18): their opening is changed on the card, never here.
+     *
+     * @param  list<int>  $employeeIds
+     * @return list<int>
+     */
+    public function carded(array $employeeIds): array
+    {
+        return LeaveCard::query()
+            ->whereIn('employee_id', $employeeIds)
+            ->whereNotNull('posted_at')
             ->distinct()
             ->pluck('employee_id')
             ->all();

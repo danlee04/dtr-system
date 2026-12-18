@@ -22,6 +22,7 @@ enum LedgerKind: string implements HasLabel
     case CreditCorrection = 'credit_correction';
     case DtrDeduction = 'dtr_deduction';
     case DtrReopened = 'dtr_reopened';
+    case LeaveCard = 'leave_card';
 
     public function getLabel(): string
     {
@@ -37,6 +38,7 @@ enum LedgerKind: string implements HasLabel
             self::Adjustment => 'Adjustment',
             self::DtrDeduction => 'Late & undertime',
             self::DtrReopened => 'DTR reopened',
+            self::LeaveCard => 'Leave card',
         };
     }
 }

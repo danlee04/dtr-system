@@ -60,12 +60,19 @@
                     </thead>
                     <tbody>
                         @foreach ($employees as $employee)
+                            @php($isCarded = in_array($employee->id, $carded, true))
                             @php($isLocked = in_array($employee->id, $locked, true))
                             <tr wire:key="opening-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
                                     <span class="dtr-grid-sub">{{ $employee->office?->name ?? 'No office' }}</span>
-                                    @if ($isLocked)
+                                    @if ($isCarded)
+                                        {{-- The posted leave card replaced this opening (HR, 2026-12-18). --}}
+                                        <span class="dtr-grid-lock">
+                                            <x-filament::icon :icon="\Filament\Support\Icons\Heroicon::LockClosed" :size="\Filament\Support\Enums\IconSize::Small" />
+                                            On the leave card: change it there.
+                                        </span>
+                                    @elseif ($isLocked)
                                         {{-- Still typed in; Save asks, then posts the difference (HR, 2026-11-23). --}}
                                         <span class="dtr-grid-lock">
                                             <x-filament::icon :icon="\Filament\Support\Icons\Heroicon::LockClosed" :size="\Filament\Support\Enums\IconSize::Small" />
@@ -76,7 +83,7 @@
                                 @foreach ($columns as $code => $heading)
                                     @php($cell = "rows.{$employee->id}.{$code}")
                                     {{-- Taken this year is no balance, so nothing can adjust it. --}}
-                                    @if ($isLocked && $code === 'FL')
+                                    @if ($isCarded || ($isLocked && $code === 'FL'))
                                         <td @class(['dtr-grid-value', 'dtr-grid-divider' => $code === 'FL'])>{{ $rows[$employee->id][$code] ?? '' }}</td>
                                     @else
                                         <td @class(['dtr-grid-divider' => $code === 'FL'])>

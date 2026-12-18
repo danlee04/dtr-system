@@ -36,6 +36,7 @@ class ApproveLeaveApplicationAction extends Action
                 $applications->approve($record);
 
                 Notification::make()->success()->title('Leave approved')->send();
+                FileLeaveAction::warnOfFinalDtrs($record);
             });
     }
 }

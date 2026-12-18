@@ -229,6 +229,7 @@ class LeaveOpeningBalances extends Page
             'columns' => OpeningBalances::COLUMNS,
             'limits' => OpeningBalances::LIMITS,
             'locked' => app(OpeningBalances::class)->locked($onPage->modelKeys()),
+            'carded' => app(OpeningBalances::class)->carded($onPage->modelKeys()),
             'unsaved' => $this->unsavedCells(),
             // Counted from what is typed, saved or not, among the rows the filter shows.
             'entered' => $employees->filter(fn (Employee $employee): bool => array_filter($this->rows[$employee->id] ?? [], filled(...)) !== [])->count(),

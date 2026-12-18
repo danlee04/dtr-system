@@ -26,7 +26,7 @@ final class DashboardFigures
 {
     /** The leave card's groups and the types in each; any other type is "Others". */
     private const array LEAVE_GROUPS = [
-        'Vacation' => [LeaveType::Vacation, LeaveType::Forced],
+        'Vacation' => [LeaveType::Vacation, LeaveType::Forced, LeaveType::Emergency],
         'Sick' => [LeaveType::Sick],
         'Special privilege' => [LeaveType::SpecialPrivilege],
         'Wellness' => [LeaveType::Wellness],

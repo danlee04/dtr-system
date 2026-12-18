@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Employees\RelationManagers;
 
 use App\Enums\LeaveType;
+use App\Filament\Pages\LeaveCardSheet;
 use App\Filament\Resources\LeaveApplications\Actions\FileLeaveAction;
 use App\Models\Employee;
 use App\Models\LeaveLedgerEntry;
@@ -78,6 +79,11 @@ class LeaveLedgerEntriesRelationManager extends RelationManager
                     ->options(self::trackedOptions()),
             ])
             ->headerActions([
+                Action::make('leaveCard')
+                    ->label('Leave card')
+                    ->icon(Heroicon::OutlinedRectangleStack)
+                    ->url(fn (): string => LeaveCardSheet::getUrl(['employee' => $this->getOwnerRecord()->getKey()]))
+                    ->visible(fn (): bool => LeaveCardSheet::canAccess()),
                 FileLeaveAction::make()
                     ->employee(fn (): Employee => $this->employee()),
                 Action::make('adjust')

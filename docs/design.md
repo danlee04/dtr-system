@@ -621,6 +621,58 @@ Laid out after a reference HR chose, and the only page with a heading on screen.
 
 All in `public/css/dtr.css`, the read views part.
 
+### The leave card
+
+HR types each employee's Excel leave card here (HR, 2026-12-18; `LeaveCards`,
+`LeaveCardSheet`, `filament.pages.leave-card-sheet`, `.dtr-card-*` in `public/css/dtr.css`).
+
+- **The list** (Leave › Leave Card): a Filament table of active staff who earn
+  leave: Employee, Office, Position (from 1280px), and Card, a badge: "Draft"
+  (amber), "Posted" (green) or "No card" (grey). A row opens the card. An
+  employee's Leave tab has a **Leave card** button to the same page.
+- **The card** (`/leave-card?employee=…&year=…`), top to bottom:
+  1. The employee's name as the title, office · position under it; **Add line**
+     and, on a draft, **Post card** on the right.
+  2. One row: the Year select and **Print** at the left; today's VL, SL, SPL
+     and WL at the right, each in a white pill, a balance below zero in red.
+     Print opens HRM-41 in a new tab (`leave.card-print`): Letter, landscape,
+     the DOH and DTRC Caraga heading with the seal, "EMPLOYEE'S LEAVE CARD"
+     (with a boxed "DRAFT" on a draft), Name, Office, Year, Position, ETD and
+     Status, the eleven columns with their heading repeated on every page and
+     no row split across pages, and at each page's foot the document box
+     (Doc. Code, Effectivity Date, Revision No.) and the page number.
+  3. On a draft, an amber callout: "Draft: these lines do not count yet. Post
+     the card when it matches the Excel card." When a posted card left VL or SL
+     below zero, a red callout lists the DTRs and applications charged against
+     the old balance, each a link that opens it.
+  4. The lines, oldest first, the opening always first.
+- **From 1280px**, HRM-41's columns: Period, Particulars, then Vacation Leave and
+  Sick Leave, each Earned, W/P, Balance (semibold) and W/O P, then Remarks and
+  the actions. Figures right-aligned with tabular figures, blank where zero;
+  the balance always shows. Particulars and Remarks break a long run of
+  characters rather than widen the table. HR's lines have Edit and Delete
+  (a posted card's opening has no Delete); the system's own lines (credits,
+  leave applications, DTR deductions, grants) have a grey fill and the word
+  "System" in that column, so the fill is not the only sign.
+- **Under 1280px** each line is a white block (grey for a system line): the
+  date, the Particulars in bold and the remarks in grey on one wrapping line,
+  then a VL row and an SL row of four figures, each under its small grey name,
+  "—" for zero, then Edit and Delete. At 1024px the columns left Particulars a
+  word wide, so the blocks start there.
+- **Add line** and **Edit** share one form, three across: Type (Opening balance,
+  only on a draft without one; Earned leave; Late & undertime; each leave type;
+  Returned leave; Monetization; Other), then what the type needs:
+  Days-hours-minutes ("0-5-40"), the month a T/U is for (a dropdown up to the
+  month before the system took over), the leave returned, Period (a date),
+  Particulars (Other only); then the six amounts and Remarks. Choosing a type
+  or typing the days fills the amount HR would write, which HR may change. On
+  an opening, the amounts read "VL balance" and "SL balance" and Period and
+  the other amounts are hidden. A refusal shows under its field.
+- **Post card** asks first: "The card's lines will count, and this employee's
+  opening on the Opening Balances page is replaced by the card's." The Opening
+  Balances page then shows the employee's cells read-only with "On the leave
+  card: change it there."
+
 ### The Profile
 
 Everyone's own page, from the user menu (`App\Filament\Pages\Auth\ChangePassword`).

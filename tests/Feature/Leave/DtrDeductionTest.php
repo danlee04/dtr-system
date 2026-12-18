@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Leave;
 
+use App\Enums\CardLineKind;
 use App\Enums\EmploymentStatus;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
 use App\Models\DtrUpload;
 use App\Models\Employee;
+use App\Models\LeaveCard;
+use App\Models\LeaveCardLine;
 use App\Models\LeaveLedgerEntry;
 use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
@@ -320,6 +323,22 @@ class DtrDeductionTest extends TestCase
 
             $this->assertSame($withoutPay, $this->deduction()->withoutPay($upload), "VL {$opening}");
         }
+    }
+
+    public function test_card_rows_count_by_date_for_an_earlier_final(): void
+    {
+        $upload = $this->upload();
+        $opening = LeaveLedgerEntry::factory()->for($upload->employee)->create(['leave_type' => LeaveType::Vacation, 'days' => '0.050', 'kind' => LedgerKind::Opening, 'posted_on' => '2026-09-30']);
+        $this->deduction()->finalize($upload, $this->hr);
+        $this->assertSame('0.050', $this->deduction()->withoutPay($upload));
+
+        // HR's card replaces the opening after the Final: its rows have newer ids but older dates.
+        $opening->delete();
+        $card = LeaveCard::factory()->for($upload->employee)->posted()->create();
+        $line = LeaveCardLine::factory()->for($card, 'card')->create(['kind' => CardLineKind::Opening, 'posted_on' => '2025-12-31', 'vl_earned' => '0.050']);
+        LeaveLedgerEntry::factory()->for($upload->employee)->create(['leave_type' => LeaveType::Vacation, 'days' => '0.050', 'kind' => LedgerKind::Opening, 'posted_on' => '2025-12-31', 'leave_card_line_id' => $line->id]);
+
+        $this->assertSame('0.050', $this->deduction()->withoutPay($upload));
     }
 
     public function test_without_pay_follows_the_latest_final(): void

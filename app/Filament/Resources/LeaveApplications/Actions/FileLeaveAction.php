@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\LeaveApplications\Actions;
 
 use App\Filament\Resources\LeaveApplications\Schemas\LeaveApplicationForm;
+use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
 use App\Services\Leave\LeaveApplications;
@@ -55,6 +56,12 @@ class FileLeaveAction extends Action
                 try {
                     $application = app(LeaveApplications::class)->file($employee, $data);
                 } catch (ValidationException $exception) {
+                    // With the employee fixed, the form has no employee field to show it under.
+                    if ($this->employee !== null && isset($exception->errors()['employee_id'])) {
+                        Notification::make()->danger()->title($exception->errors()['employee_id'][0])->send();
+                        $this->halt();
+                    }
+
                     // The service names fields; the modal's fields live under its own state path.
                     throw ValidationException::withMessages(
                         collect($exception->errors())
@@ -73,7 +80,34 @@ class FileLeaveAction extends Action
                             ->url(route('leave-applications.print', $application), shouldOpenInNewTab: true),
                     ])
                     ->send();
+
+                self::warnOfFinalDtrs($application);
             });
+    }
+
+    /**
+     * Tells HR which Final DTRs cover the leave's dates: they were counted
+     * before the leave, so each is reopened and marked final again for the
+     * days to count as leave (HR, 2026-12-18). Employees cannot reopen a DTR.
+     */
+    public static function warnOfFinalDtrs(LeaveApplication $application): void
+    {
+        if (! (auth()->user()?->isStaff() ?? false)) {
+            return;
+        }
+
+        $dtrs = app(LeaveApplications::class)->finalDtrsCovering($application);
+
+        if ($dtrs->isEmpty()) {
+            return;
+        }
+
+        Notification::make()
+            ->warning()
+            ->persistent()
+            ->title('Reopen the final DTR')
+            ->body($dtrs->map(fn (DtrUpload $dtr): string => "The DTR for {$dtr->period_start->format('F Y')} is final. Reopen it and mark it final again so these days count as leave.")->implode(' '))
+            ->send();
     }
 
     /** @param  Closure(): ?Employee  $employee */

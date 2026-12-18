@@ -212,7 +212,7 @@ final class DtrDeduction
             ->where('kind', LedgerKind::DtrDeduction)
             ->where('leave_type', LeaveType::Vacation)
             ->toBase()
-            ->get(['id', 'dtr_upload_id', 'days'])
+            ->get(['id', 'dtr_upload_id', 'days', 'posted_on'])
             ->filter(fn (object $row): bool => $row->id > ($lastReopens[$row->dtr_upload_id] ?? 0))
             ->groupBy('dtr_upload_id');
 
@@ -225,7 +225,7 @@ final class DtrDeduction
             ->whereIn('employee_id', $employeeIds)
             ->where('leave_type', LeaveType::Vacation)
             ->toBase()
-            ->get(['id', 'employee_id', 'dtr_upload_id', 'days'])
+            ->get(['id', 'employee_id', 'dtr_upload_id', 'leave_card_line_id', 'posted_on', 'days'])
             ->groupBy('employee_id');
         $dtrs = DtrUpload::query()
             ->whereIn('employee_id', $employeeIds)
@@ -237,12 +237,15 @@ final class DtrDeduction
         foreach ($rows as $uploadId => $own) {
             $upload = $finals[$uploadId];
             $first = $own->min('id');
+            $finalOn = substr((string) $own->min('posted_on'), 0, 10);
 
             // A later month's DTR is left out of the VL it found, or reopening this one after that month's Final would count those days twice.
             $laterDtrs = $dtrs[$upload->employee_id]
                 ->filter(fn (DtrUpload $other): bool => $other->period_start->toDateString() > $upload->period_start->toDateString())
                 ->modelKeys();
-            $before = $sum($vacation[$upload->employee_id]->filter(fn (object $entry): bool => $entry->id < $first
+            // A leave card posted after the Final has newer rows with older dates: those count by date.
+            $before = $sum($vacation[$upload->employee_id]->filter(fn (object $entry): bool => ($entry->id < $first
+                || ($entry->leave_card_line_id !== null && substr((string) $entry->posted_on, 0, 10) <= $finalOn))
                 && ($entry->dtr_upload_id === null || ! in_array((int) $entry->dtr_upload_id, $laterDtrs, true))), '0.000');
 
             $result[$uploadId] = bcsub($owed($sum($own, $before)), $owed($before), 3);
