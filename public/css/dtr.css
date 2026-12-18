@@ -2116,6 +2116,17 @@
         white-space: nowrap;
     }
 
+    /* Room at both edges, as the dense cells have little (HR, 2026-12-18: Period sat on the card's left edge). */
+    .dtr-card-table .dtr-grid-group > :first-child,
+    .dtr-card-table tbody td:first-child {
+        padding-inline-start: calc(var(--spacing) * 4);
+    }
+
+    .dtr-card-table .dtr-grid-group > :last-child,
+    .dtr-card-table tbody td:last-child {
+        padding-inline-end: calc(var(--spacing) * 4);
+    }
+
     /* The system's own lines: tinted, and named, so the tint is not the only sign. */
     .dtr-card-table tr.is-system td {
         background-color: var(--gray-50);

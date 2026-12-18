@@ -652,7 +652,9 @@ HR types each employee's Excel leave card here (HR, 2026-12-18; `LeaveCards`,
   4. The lines, oldest first, the opening always first.
 - **From 1280px**, HRM-41's columns: Period, Particulars, then Vacation Leave and
   Sick Leave, each Earned, W/P, Balance (semibold) and W/O P, then Remarks and
-  the actions. Figures right-aligned with tabular figures, blank where zero;
+  the actions, with 16px inside the card's left and right edges (the dense
+  cells alone left Period on the edge, HR 2026-12-18). Figures right-aligned
+  with tabular figures, blank where zero;
   the balance always shows. Particulars and Remarks break a long run of
   characters rather than widen the table. HR's lines have Edit and Delete
   (a posted card's opening has no Delete); the system's own lines (credits,
