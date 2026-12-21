@@ -61,7 +61,7 @@ final class LeaveCards
 
             if (! $card->isDraft()) {
                 $this->write($line);
-                $this->afterChange($card, ['VL' => '0', 'SL' => '0'], self::nets($line), $dtrs);
+                $this->afterChange($card, ['VL' => '0', 'SL' => '0'], self::nets($line), $dtrs, self::withoutPayByMonth([$line]));
             }
 
             return $line;
@@ -78,12 +78,13 @@ final class LeaveCards
         DB::transaction(function () use ($line, $data): void {
             [$line, $card] = $this->lockedLine($line);
             $before = self::nets($line);
+            $withoutPayBefore = self::withoutPayByMonth([$line]);
             $dtrs = $card->isDraft() ? [] : $this->finalDtrsWithoutPay($card->employee_id);
             $line->update($this->fields($card, $data, $line));
 
             if (! $card->isDraft()) {
                 $this->write($line);
-                $this->afterChange($card, $before, self::nets($line), $dtrs);
+                $this->afterChange($card, $before, self::nets($line), $dtrs, self::withoutPayByMonth([$line], $withoutPayBefore));
             }
         });
     }
@@ -103,7 +104,7 @@ final class LeaveCards
             $line->delete();
 
             if (! $card->isDraft()) {
-                $this->afterChange($card, $before, ['VL' => '0', 'SL' => '0'], $dtrs);
+                $this->afterChange($card, $before, ['VL' => '0', 'SL' => '0'], $dtrs, self::withoutPayByMonth([], self::withoutPayByMonth([$line])));
             }
         });
     }
@@ -154,6 +155,7 @@ final class LeaveCards
             $this->posting->grantYear($employees, $card->year);
             $this->posting->repostYearEnd($employees, $card->year);
             $this->correctDtrCredits($card->employee_id, $dtrs);
+            $this->correctMonthCredits($card, self::withoutPayByMonth($lines->all()));
 
             activity()->performedOn($card)->event('posted')->log("Posted the {$card->year} leave card");
         });
@@ -220,6 +222,17 @@ final class LeaveCards
      */
     private function cardFor(Employee $employee, int $year): LeaveCard
     {
+        if (! $employee->is_active || ! $employee->employment_status?->earnsLeaveCredits()) {
+            throw ValidationException::withMessages(['employee_id' => "{$employee->full_name} earns no leave credits."]);
+        }
+
+        // The first card's opening is the balance on the last day of the year before it: an earlier year is in it already.
+        $firstYear = $employee->leaveCards()->min('year');
+
+        if ($firstYear !== null && $year < $firstYear) {
+            throw ValidationException::withMessages(['posted_on' => "The {$firstYear} card's opening holds {$year} already."]);
+        }
+
         // Posting grants the year, and the year end reads the latest grant: next year's card would stop this year's end for everyone.
         if ($year > today()->year) {
             throw ValidationException::withMessages(['posted_on' => "The {$year} card opens in {$year}."]);
@@ -452,8 +465,9 @@ final class LeaveCards
      * @param  array{VL: string, SL: string}  $before
      * @param  array{VL: string, SL: string}  $after
      * @param  array<int, string>  $dtrs  each final DTR's days without pay before the change
+     * @param  array<string, string>  $withoutPay  month → change in the line's days without pay
      */
-    private function afterChange(LeaveCard $card, array $before, array $after, array $dtrs): void
+    private function afterChange(LeaveCard $card, array $before, array $after, array $dtrs, array $withoutPay): void
     {
         $balances = $this->ledger->balances($card->employee);
 
@@ -465,6 +479,47 @@ final class LeaveCards
 
         $this->posting->repostYearEnd(collect([$card->employee]), $card->year);
         $this->correctDtrCredits($card->employee_id, $dtrs);
+        $this->correctMonthCredits($card, $withoutPay);
+    }
+
+    /**
+     * Each month's days without pay on these lines (W/O P under VL and SL),
+     * less $less: a change, for correcting the months' credits.
+     *
+     * @param  list<LeaveCardLine>  $lines
+     * @param  array<string, string>  $less  month → days
+     * @return array<string, string> month (Y-m) → days
+     */
+    private static function withoutPayByMonth(array $lines, array $less = []): array
+    {
+        $months = [];
+
+        foreach ($lines as $line) {
+            $month = $line->posted_on->format('Y-m');
+            $months[$month] = bcadd($months[$month] ?? '0', bcadd($line->vl_without_pay, $line->sl_without_pay, 3), 3);
+        }
+
+        foreach ($less as $month => $days) {
+            $months[$month] = bcsub($months[$month] ?? '0', $days, 3);
+        }
+
+        return $months;
+    }
+
+    /**
+     * Sets right the credit of each credited month whose days without pay
+     * a line changed, as a leave application's do (final review, 2026-12-21).
+     *
+     * @param  array<string, string>  $withoutPay  month (Y-m) → change in days
+     */
+    private function correctMonthCredits(LeaveCard $card, array $withoutPay): void
+    {
+        foreach ($withoutPay as $period => $change) {
+            if (bccomp($change, '0', 3) !== 0) {
+                $month = CarbonImmutable::createFromFormat('!Y-m', $period);
+                $this->posting->correctCreditsForMonth($card->employee, $month, $change, "Correction for {$month->format('F Y')}, leave card");
+            }
+        }
     }
 
     /**

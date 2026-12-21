@@ -113,10 +113,12 @@ final class LeavePosting
 
     /**
      * Gives an employee added after months were posted those months'
-     * credits, as their posting would have. The posting judged the
-     * employees on the books then, and this one was not yet (HR,
-     * 2026-12-18). Only with a hire date: without one, the months they
-     * served are not known. Called once, when the employee is added.
+     * credits, and the year's SPL and Wellness grant, as their posting would
+     * have. The posting judged the employees on the books then, and this one
+     * was not yet (HR, 2026-12-18). Only with a hire date: without one, the
+     * months they served are not known. The start date's own year has no
+     * grant: its SPL and Wellness come from the opening balance. Called
+     * once, when the employee is added.
      *
      * @return int the number of rows inserted
      */
@@ -133,6 +135,12 @@ final class LeavePosting
 
         for ($month = $start->startOfMonth(); $month->format('Y-m') <= $last; $month = $month->addMonth()) {
             $posted += $this->postMonthlyCredits(new Collection([$employee]), $month);
+        }
+
+        $granted = LeaveLedgerEntry::query()->where('kind', LedgerKind::YearlyGrant)->max('period');
+
+        if ($granted !== null && (int) $granted > $start->year) {
+            $posted += $this->postYearlyGrant(new Collection([$employee]), (int) $granted);
         }
 
         return $posted;
@@ -465,7 +473,19 @@ final class LeavePosting
      */
     public function correctCreditsForDtr(DtrUpload $upload, string $change, string $remarks): int
     {
-        return $this->insert($this->correction($upload->employee, $upload->period_start->toImmutable()->startOfMonth(), $change, $remarks));
+        return $this->correctCreditsForMonth($upload->employee, $upload->period_start->toImmutable()->startOfMonth(), $change, $remarks);
+    }
+
+    /**
+     * Posts what a change of $change days without pay in $month makes in
+     * its credit, once the change is saved: a DTR's Final, or a leave card's
+     * line (final review, 2026-12-21).
+     *
+     * @return int the number of rows inserted
+     */
+    public function correctCreditsForMonth(Employee $employee, CarbonImmutable $month, string $change, string $remarks): int
+    {
+        return $this->insert($this->correction($employee, $month, $change, $remarks));
     }
 
     /**

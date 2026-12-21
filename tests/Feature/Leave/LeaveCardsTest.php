@@ -3,6 +3,7 @@
 namespace Tests\Feature\Leave;
 
 use App\Enums\CardLineKind;
+use App\Enums\EmploymentStatus;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
 use App\Models\Employee;
@@ -111,6 +112,42 @@ class LeaveCardsTest extends TestCase
         // A first card posted for 2027 in December 2026 would mark 2027 granted and stop everyone's 2026 year end.
         $this->assertRefused(fn () => $this->cards()->addLine($this->employee, 2027, ['kind' => 'opening', 'vl_earned' => '10.000', 'sl_earned' => '20.000']), 'posted_on', 'The 2027 card opens in 2027.');
         $this->assertSame(0, LeaveCardLine::query()->count());
+    }
+
+    public function test_a_year_before_the_first_card_is_refused(): void
+    {
+        // The 2026 card's opening is the balance on 31 December 2025: a 2025 line would count twice.
+        $this->cards()->post($this->opening('10.000', '20.000')->card);
+
+        $this->assertRefused(fn () => $this->cards()->addLine($this->employee, 2025, ['kind' => 'other', 'particulars' => 'Correction', 'posted_on' => '2025-06-01', 'vl_earned' => '1.000']), 'posted_on', "The 2026 card's opening holds 2025 already.");
+        $this->assertSame(1, LeaveCardLine::query()->count());
+    }
+
+    public function test_an_employee_who_earns_no_credits_gets_no_card(): void
+    {
+        $jobOrder = Employee::factory()->create(['employment_status' => EmploymentStatus::JobOrder]);
+        $inactive = Employee::factory()->create(['is_active' => false]);
+
+        foreach ([$jobOrder, $inactive] as $employee) {
+            $this->assertRefused(fn () => $this->cards()->addLine($employee, 2026, ['kind' => 'opening', 'vl_earned' => '10.000', 'sl_earned' => '20.000']), 'employee_id', "{$employee->full_name} earns no leave credits.");
+        }
+
+        $this->assertSame(0, LeaveCardLine::query()->count());
+    }
+
+    public function test_days_without_pay_on_a_card_line_correct_the_months_credit(): void
+    {
+        // November is credited (1.250); 2 days without pay make it 1.25 × 28 ÷ 30 = 1.167, so 0.083 less.
+        $this->cards()->post($this->opening('10.000', '20.000')->card);
+        app(LeavePosting::class)->catchUp();
+
+        $line = $this->cards()->addLine($this->employee, 2026, ['kind' => 'other', 'particulars' => 'Absent without leave', 'posted_on' => '2026-11-16', 'vl_without_pay' => '2.000']);
+
+        $this->assertSame(['VL -0.083 2026-11', 'SL -0.083 2026-11'], $this->corrections());
+
+        $this->cards()->deleteLine($line);
+
+        $this->assertSame(['VL -0.083 2026-11', 'SL -0.083 2026-11', 'VL 0.083 2026-11', 'SL 0.083 2026-11'], $this->corrections());
     }
 
     public function test_earned_tardiness_and_leave_from_the_start_are_refused(): void
@@ -260,6 +297,13 @@ class LeaveCardsTest extends TestCase
     private function forced(): array
     {
         return $this->employee->leaveLedgerEntries()->where('kind', LedgerKind::ForcedLeave)->pluck('days')->all();
+    }
+
+    /** @return list<string> "{type} {days} {period}" of the credit corrections, in the order posted */
+    private function corrections(): array
+    {
+        return LeaveLedgerEntry::query()->where('kind', LedgerKind::CreditCorrection)->orderBy('id')->get()
+            ->map(fn (LeaveLedgerEntry $row): string => "{$row->leave_type->value} {$row->days} {$row->period}")->all();
     }
 
     private function assertRefused(callable $change, string $field, string $message): void

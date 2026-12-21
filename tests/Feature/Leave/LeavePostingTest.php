@@ -178,6 +178,21 @@ class LeavePostingTest extends TestCase
         }
     }
 
+    public function test_an_employee_added_after_the_years_grant_gets_it(): void
+    {
+        // The 1 January grant judged the employees on the books then; one hired before it but added later gets it too.
+        config(['leave.start_date' => '2026-11-01']);
+        $this->travelTo('2027-01-05 08:00');
+        Employee::factory()->create();
+        app(LeavePosting::class)->catchUp();
+
+        $added = Employee::factory()->create(['date_hired' => '2011-01-24']);
+        $hiredThisYear = Employee::factory()->create(['date_hired' => '2027-01-04']);
+
+        $this->assertSame(['2027-01-01 SPL 3.000', '2027-01-01 WL 5.000'], $this->credits($added, LedgerKind::YearlyGrant));
+        $this->assertSame([], $this->credits($hiredThisYear, LedgerKind::YearlyGrant));
+    }
+
     public function test_posted_rows_stay_out_of_the_activity_log(): void
     {
         Employee::factory()->create();
