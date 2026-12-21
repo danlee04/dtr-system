@@ -49,10 +49,11 @@ class LeaveCardRowsTest extends TestCase
 
         $this->assertSame($ledger->balance($this->employee, LeaveType::Vacation), end($lines)->vlBalance);
         $this->assertSame($ledger->balance($this->employee, LeaveType::Sick), end($lines)->slBalance);
-        $this->assertSame(['Balance as of 12/31/2025', '3-0-0 SPL Yearly grant, 5-0-0 WL Yearly grant', 'EARNED LEAVE', 'T/U Oct 2026', '1-0-0 SL'], array_map(fn (CardLineView $line): string => $line->particulars, $lines));
+        $this->assertSame(['Balance as of 12/31/2025', '3-0-0 SPL Yearly grant, 5-0-0 WL Yearly grant', 'EARNED LEAVE', '1-0-0 SL', 'T/U Oct 2026'], array_map(fn (CardLineView $line): string => $line->particulars, $lines));
         $this->assertSame(['0.000', '0.000', '1.250', '0.000', '0.000'], array_map(fn (CardLineView $line): string => $line->vlEarned, $lines));
-        $this->assertSame('1.000', $lines[4]->slWithPay);
-        $this->assertSame('Nov 3, 2026', $lines[4]->remarks);
+        // The SL leave of 3 November sits on its own date, before the T/U posted on the 5th.
+        $this->assertSame('1.000', $lines[3]->slWithPay);
+        $this->assertSame('Nov 3, 2026', $lines[3]->remarks);
     }
 
     public function test_a_draft_shows_the_balance_it_will_post(): void
@@ -120,6 +121,25 @@ class LeaveCardRowsTest extends TestCase
         $upload->forceFill(['finalized_at' => now()])->save();
 
         $this->assertSame([], $rows->oldBalanceSources($card)['dtrs']->modelKeys());
+    }
+
+    public function test_a_leave_application_sits_on_the_leaves_own_date(): void
+    {
+        // Filed in December for 20 October: HR's card writes it among October's lines (HR, 2026-12-21).
+        $this->postCard('10.000', '20.000');
+        $this->row(LeaveType::Vacation, '1.250', LedgerKind::MonthlyCredit, '2026-10-31');
+        $application = LeaveApplication::factory()->for($this->employee)->create(['leave_type' => LeaveType::Sick, 'date_from' => '2026-10-20', 'date_to' => '2026-10-20']);
+        $this->row(LeaveType::Sick, '-1.000', LedgerKind::Application, '2026-12-18', ['leave_application_id' => $application->id]);
+        $unpaid = LeaveApplication::factory()->for($this->employee)->create(['leave_type' => LeaveType::Vacation, 'date_from' => '2026-10-05', 'date_to' => '2026-10-05', 'days_with_pay' => '0.000', 'days_without_pay' => '1.000', 'created_at' => '2026-12-18 08:00']);
+
+        $lines = collect($this->lines());
+
+        $this->assertSame(
+            ['2026-10-05 1-0-0 VL', '2026-10-20 1-0-0 SL', '2026-10-31 EARNED LEAVE'],
+            $lines->filter(fn (CardLineView $line): bool => $line->period->toDateString() >= '2026-10-01')->map(fn (CardLineView $line): string => $line->period->toDateString().' '.$line->particulars)->values()->all(),
+        );
+        $this->assertSame(app(LeaveLedger::class)->balance($this->employee, LeaveType::Sick), $lines->last()->slBalance);
+        $this->assertSame('1.000', $lines->first(fn (CardLineView $line): bool => $line->period->toDateString() === $unpaid->date_from->toDateString())->vlWithoutPay);
     }
 
     public function test_a_reopened_dtr_shows_only_its_latest_final(): void

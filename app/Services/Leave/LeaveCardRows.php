@@ -138,6 +138,23 @@ final class LeaveCardRows
         ];
     }
 
+    /**
+     * A leave application on the leave's own date, as HR's card writes it,
+     * though its rows are dated the day it was filed (HR, 2026-12-21). Filed
+     * ahead for next year's dates, it stays on the filing day, in the year
+     * its rows count.
+     */
+    private static function period(LeaveLedgerEntry $first, ?LeaveApplication $application): CarbonImmutable
+    {
+        $postedOn = CarbonImmutable::parse($first->posted_on);
+
+        if ($first->kind !== LedgerKind::Application || $application === null || $application->date_from->year !== $postedOn->year) {
+            return $postedOn;
+        }
+
+        return CarbonImmutable::parse($application->date_from);
+    }
+
     /** @return array<string, mixed> */
     private static function cardEntry(LeaveCardLine $line): array
     {
@@ -185,7 +202,7 @@ final class LeaveCardRows
 
             $entries[] = [
                 'line' => null,
-                'period' => CarbonImmutable::parse($first->posted_on),
+                'period' => self::period($first, $application),
                 'created' => (string) $group->min('created_at'),
                 'particulars' => self::particulars($group),
                 'vlEarned' => self::sum($group, LeaveType::Vacation, positive: true),
@@ -206,9 +223,8 @@ final class LeaveCardRows
             ->get();
 
         foreach ($unpaid as $application) {
-            // Dated as its rows would be: the day it was filed, or the last day of an earlier year's.
-            $filedOn = CarbonImmutable::parse($application->created_at)->startOfDay();
-            $period = $application->date_to->year < $filedOn->year ? CarbonImmutable::parse($application->date_to) : $filedOn;
+            // On the leave's own date, as a paid one is.
+            $period = CarbonImmutable::parse($application->date_from);
             $column = self::withoutPayColumn($application->leave_type);
 
             if ($period->year !== $year || $column === null) {

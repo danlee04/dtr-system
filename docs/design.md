@@ -661,7 +661,10 @@ HR types each employee's Excel leave card here (HR, 2026-12-18; `LeaveCards`,
   leave applications, DTR deductions, grants) have a grey fill and the word
   "System" in that column, so the fill is not the only sign. A DTR shows only
   its latest Final: a reopen and the Finals it gave back are left off, card
-  and print alike (HR, 2026-12-18), since they cancel out.
+  and print alike (HR, 2026-12-18), since they cancel out. A leave
+  application's Period is the leave's first day, not the day it was filed
+  (HR, 2026-12-21); one filed ahead for next year's dates stays on its filing
+  day.
 - **Under 1280px** each line is a white block (grey for a system line): the
   date, the Particulars in bold and the remarks in grey on one wrapping line,
   then a VL row and an SL row of four figures, each under its small grey name,
