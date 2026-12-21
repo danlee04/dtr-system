@@ -111,6 +111,33 @@ final class LeavePosting
         return $start === null ? 0 : $this->post($start, CarbonImmutable::today());
     }
 
+    /**
+     * Gives an employee added after months were posted those months'
+     * credits, as their posting would have. The posting judged the
+     * employees on the books then, and this one was not yet (HR,
+     * 2026-12-18). Only with a hire date: without one, the months they
+     * served are not known. Called once, when the employee is added.
+     *
+     * @return int the number of rows inserted
+     */
+    public function creditPostedMonths(Employee $employee): int
+    {
+        $start = self::configuredStart();
+        $last = LeaveLedgerEntry::query()->where('kind', LedgerKind::MonthlyCredit)->max('period');
+
+        if ($start === null || $last === null || $employee->date_hired === null || ! $employee->is_active || ! $employee->employment_status?->earnsLeaveCredits()) {
+            return 0;
+        }
+
+        $posted = 0;
+
+        for ($month = $start->startOfMonth(); $month->format('Y-m') <= $last; $month = $month->addMonth()) {
+            $posted += $this->postMonthlyCredits(new Collection([$employee]), $month);
+        }
+
+        return $posted;
+    }
+
     /** A year is closed once its end is posted, which is when the next year's grant is. */
     public function isYearClosed(int $year): bool
     {

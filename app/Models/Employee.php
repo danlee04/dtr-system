@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EmploymentStatus;
+use App\Services\Leave\LeavePosting;
 use Carbon\CarbonImmutable;
 use Database\Factories\EmployeeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -53,6 +54,9 @@ class Employee extends Model
 
     protected static function booted(): void
     {
+        // Added after a month's credit was posted, they get it too.
+        static::created(fn (Employee $employee): int => app(LeavePosting::class)->creditPostedMonths($employee));
+
         // A replaced or removed photo leaves no file behind.
         static::updated(function (Employee $employee): void {
             $old = $employee->getOriginal('photo_path');

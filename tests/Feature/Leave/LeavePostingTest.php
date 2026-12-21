@@ -158,6 +158,26 @@ class LeavePostingTest extends TestCase
         }
     }
 
+    public function test_an_employee_added_after_a_month_was_posted_gets_that_month(): void
+    {
+        // The posting judged the employees on the books then; one added later was never judged (HR, 2026-12-18).
+        config(['leave.start_date' => '2026-11-01']);
+        $this->travelTo('2026-12-05 08:00');
+        Employee::factory()->create();
+        app(LeavePosting::class)->catchUp();
+
+        $added = Employee::factory()->create(['date_hired' => '2011-01-24']);
+        $noHireDate = Employee::factory()->create(['date_hired' => null]);
+        $jobOrder = Employee::factory()->create(['employment_status' => EmploymentStatus::JobOrder, 'date_hired' => '2011-01-24']);
+        $hiredLater = Employee::factory()->create(['date_hired' => '2026-12-01']);
+
+        $this->assertSame(['2026-11-30 SL 1.250', '2026-11-30 VL 1.250'], $this->credits($added, LedgerKind::MonthlyCredit));
+
+        foreach ([$noHireDate, $jobOrder, $hiredLater] as $employee) {
+            $this->assertSame([], $this->credits($employee));
+        }
+    }
+
     public function test_posted_rows_stay_out_of_the_activity_log(): void
     {
         Employee::factory()->create();
