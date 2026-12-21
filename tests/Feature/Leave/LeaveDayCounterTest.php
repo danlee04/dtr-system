@@ -120,6 +120,16 @@ class LeaveDayCounterTest extends TestCase
         $this->assertRefused('coverage', 'VL', '2026-11-03', '2026-11-04', LeaveCoverage::SecondHalf);
     }
 
+    public function test_half_a_day_is_refused_on_a_schedule_without_a_break(): void
+    {
+        // 8:00 to 4:00 in one stretch has no morning or afternoon: the DTR would take the whole day as leave (final review, 2026-12-21).
+        $straight = Schedule::factory()->rosterOnly()->create(['code' => 'S84', 'block1_in' => '08:00', 'block1_out' => '16:00', 'block2_in' => null, 'block2_out' => null]);
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-07', 'schedule_id' => $straight->id]);
+
+        $this->assertRefused('coverage', 'VL', '2026-11-07', coverage: LeaveCoverage::FirstHalf, message: 'Half a day is filed on a schedule with a break only.');
+        $this->assertSame(['2026-11-07' => '1.000'], $this->countDays('VL', '2026-11-07'));
+    }
+
     public function test_a_date_without_a_schedule_is_refused_by_name(): void
     {
         $this->assertRefused('date_from', 'VL', '2026-11-03', message: 'No schedule on Nov 3, 2026');

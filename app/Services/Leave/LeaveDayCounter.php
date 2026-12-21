@@ -46,6 +46,15 @@ final class LeaveDayCounter
             throw ValidationException::withMessages(['coverage' => 'Half a day is filed for one date only.']);
         }
 
+        // One stretch, as 8:00 to 4:00, has no morning or afternoon: the DTR would take the whole day as leave (final review, 2026-12-21).
+        if ($coverage !== LeaveCoverage::WholeDay) {
+            $day = $this->resolver->days($employee, $from, $from)[$from->toDateString()] ?? null;
+
+            if ($day?->kind === DayKind::WorkDay && count($day->schedule->times()) !== 4) {
+                throw ValidationException::withMessages(['coverage' => 'Half a day is filed on a schedule with a break only.']);
+            }
+        }
+
         if ($from->lessThan($start)) {
             throw ValidationException::withMessages(['date_from' => "Leave before {$start->format('M j, Y')} belongs in the opening balance."]);
         }
