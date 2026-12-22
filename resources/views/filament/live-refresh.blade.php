@@ -36,7 +36,8 @@
 
                 if (stale && ! busy() && window.Livewire) {
                     stale = false;
-                    window.Livewire.all().forEach((component) => component.$refresh());
+                    // Livewire 4 hands back the components themselves, each with its $wire.
+                    window.Livewire.all().forEach((component) => component.$wire.$refresh());
                 }
             };
 
