@@ -43,20 +43,22 @@ class HabitualTardinessTest extends TestCase
         return $employee;
     }
 
-    /** A month's DTR with its first $count weekdays begun five minutes late. */
-    private function lates(Employee $employee, string $month, int $count): void
+    /** A month's DTR, every weekday tapped: the first $count begun five minutes late, the next $undertimes ended five minutes early. */
+    private function lates(Employee $employee, string $month, int $count, int $undertimes = 0): void
     {
         $first = CarbonImmutable::parse("{$month}-01");
         $upload = DtrUpload::factory()->for($employee)->create(['period_start' => $first, 'period_end' => $first->endOfMonth()]);
 
         foreach (CarbonPeriod::create($first, $first->endOfMonth()) as $date) {
-            if ($date->isWeekday() && $count-- > 0) {
-                $upload->days()->create(['date' => $date->toDateString(), 'am_arrival' => '08:05', 'am_departure' => '12:00', 'pm_arrival' => '13:00', 'pm_departure' => '17:00']);
+            if ($date->isWeekday()) {
+                $late = $count-- > 0;
+                $early = ! $late && $undertimes-- > 0;
+                $upload->days()->create(['date' => $date->toDateString(), 'am_arrival' => $late ? '08:05' : '08:00', 'am_departure' => '12:00', 'pm_arrival' => '13:00', 'pm_departure' => $early ? '16:55' : '17:00']);
             }
         }
     }
 
-    /** @return list<array{employee: Employee, lates: array<string, int|null>, habitual: list<string>}> */
+    /** @return list<array{employee: Employee, lates: array<string, int|null>, undertimes: array<string, int|null>, habitual: list<string>}> */
     private function half(int $year, int $half): array
     {
         return app(HabitualTardiness::class)->semester($year, $half);
@@ -88,6 +90,19 @@ class HabitualTardinessTest extends TestCase
         $this->assertSame([], $rows[0]['habitual']);
     }
 
+    public function test_each_months_undertime_shows_beside_its_lates_but_does_not_count_toward_the_rule(): void
+    {
+        $ana = $this->staff();
+        $this->lates($ana, '2026-02', 10);
+        $this->lates($ana, '2026-03', 0, undertimes: 10);
+        $this->lates($ana, '2026-04', 0, undertimes: 12);
+
+        [$row] = $this->half(2026, 1);
+
+        $this->assertSame(['2026-01' => null, '2026-02' => 0, '2026-03' => 10, '2026-04' => 12, '2026-05' => null, '2026-06' => null], $row['undertimes']);
+        $this->assertSame([], $row['habitual']);
+    }
+
     public function test_june_and_july_run_on_so_they_count_in_either_half_year(): void
     {
         $ana = $this->staff();
@@ -112,7 +127,7 @@ class HabitualTardinessTest extends TestCase
     {
         $ana = $this->staff(['last_name' => 'Abad', 'first_name' => 'Ana', 'plantilla_item' => '2019-0001']);
         $this->lates($ana, '2026-02', 10);
-        $this->lates($ana, '2026-04', 12);
+        $this->lates($ana, '2026-04', 12, undertimes: 3);
         $path = tempnam(sys_get_temp_dir(), 'habitual');
 
         app(HabitualTardiness::class)->writeXlsx(2026, 1, $path);
@@ -130,7 +145,7 @@ class HabitualTardinessTest extends TestCase
         $reader->close();
         unlink($path);
 
-        // January to June, then whether habitual and the months that make it so.
-        $this->assertContains(['Abad, Ana', '2019-0001', 'Nursing Service', '', 10, '', 12, '', '', 'Yes', 'Feb and Apr'], $rows);
+        // January to June, lates then undertime, then whether habitual and the months that make it so.
+        $this->assertContains(['Abad, Ana', '2019-0001', 'Nursing Service', '', '', 10, 0, '', '', 12, 3, '', '', '', '', 'Yes', 'Feb and Apr'], $rows);
     }
 }

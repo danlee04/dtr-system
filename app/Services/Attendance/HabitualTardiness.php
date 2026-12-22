@@ -19,7 +19,8 @@ use OpenSpout\Writer\XLSX\Writer;
  * a row of the same year. June and July run on across the halves, so they
  * count in either; December and the next January are different years and do
  * not. Every late counts once: late in the morning and again after lunch is
- * two. The basis for HR's memo; the app does not write the memo.
+ * two. Each month's undertime is shown beside its lates but is not part of
+ * the rule. The basis for HR's memo; the app does not write the memo.
  */
 final class HabitualTardiness
 {
@@ -58,10 +59,10 @@ final class HabitualTardiness
 
     /**
      * Everyone with a month of ten or more lates in the half year, surname
-     * first: each month's lates (null where no DTR covers the month), and the
-     * months that make them habitual (none when they are not).
+     * first: each month's lates and undertimes (null where no DTR covers the
+     * month), and the months that make them habitual (none when they are not).
      *
-     * @return list<array{employee: Employee, lates: array<string, int|null>, habitual: list<string>}> months keyed "Y-m"
+     * @return list<array{employee: Employee, lates: array<string, int|null>, undertimes: array<string, int|null>, habitual: list<string>}> months keyed "Y-m"
      */
     public function semester(int $year, int $half): array
     {
@@ -71,12 +72,12 @@ final class HabitualTardiness
         $byMonth = [];
 
         foreach ([...$months, $neighbour] as $month) {
-            $byMonth[$month->format('Y-m')] = $this->lates($month);
+            $byMonth[$month->format('Y-m')] = $this->counts($month);
         }
 
         $keys = array_map(fn (CarbonImmutable $month): string => $month->format('Y-m'), $months);
         $listed = collect($keys)
-            ->flatMap(fn (string $key): array => array_keys(array_filter($byMonth[$key], fn (int $lates): bool => $lates >= self::LATES)))
+            ->flatMap(fn (string $key): array => array_keys(array_filter($byMonth[$key], fn (array $counts): bool => $counts['lates'] >= self::LATES)))
             ->unique();
 
         return Employee::query()
@@ -86,13 +87,15 @@ final class HabitualTardiness
             ->orderBy('first_name')
             ->get()
             ->map(function (Employee $employee) use ($keys, $byMonth, $year): array {
-                $lates = array_combine($keys, array_map(fn (string $key): ?int => $byMonth[$key][$employee->id] ?? null, $keys));
+                $lates = array_combine($keys, array_map(fn (string $key): ?int => $byMonth[$key][$employee->id]['lates'] ?? null, $keys));
+                $undertimes = array_combine($keys, array_map(fn (string $key): ?int => $byMonth[$key][$employee->id]['undertimes'] ?? null, $keys));
                 $frequent = array_keys(array_filter($lates, fn (?int $count): bool => $count !== null && $count >= self::LATES));
-                $runOn = ($byMonth["{$year}-06"][$employee->id] ?? 0) >= self::LATES && ($byMonth["{$year}-07"][$employee->id] ?? 0) >= self::LATES;
+                $runOn = ($byMonth["{$year}-06"][$employee->id]['lates'] ?? 0) >= self::LATES && ($byMonth["{$year}-07"][$employee->id]['lates'] ?? 0) >= self::LATES;
 
                 return [
                     'employee' => $employee,
                     'lates' => $lates,
+                    'undertimes' => $undertimes,
                     'habitual' => match (true) {
                         count($frequent) >= 2 => $frequent,
                         $runOn => ["{$year}-06", "{$year}-07"],
@@ -110,9 +113,9 @@ final class HabitualTardiness
         $options->setColumnWidth(32, 1);
         $options->setColumnWidth(14, 2);
         $options->setColumnWidth(28, 3);
-        $options->setColumnWidthForRange(8, 4, 9);
-        $options->setColumnWidth(10, 10);
-        $options->setColumnWidth(24, 11);
+        $options->setColumnWidthForRange(13, 4, 15);
+        $options->setColumnWidth(10, 16);
+        $options->setColumnWidth(24, 17);
 
         $bold = (new Style)->setFontBold();
         $writer = new Writer($options);
@@ -121,17 +124,17 @@ final class HabitualTardiness
         $writer->addRow(Row::fromValues([]));
         $writer->addRow(Row::fromValues([
             'Employee', 'Plantilla item', 'Office',
-            ...array_map(fn (CarbonImmutable $month): string => $month->format('M'), self::months($year, $half)),
+            ...collect(self::months($year, $half))->flatMap(fn (CarbonImmutable $month): array => ["{$month->format('M')} lates", "{$month->format('M')} undertime"]),
             'Habitual', 'Months',
         ], $bold));
 
-        foreach ($this->semester($year, $half) as ['employee' => $employee, 'lates' => $lates, 'habitual' => $habitual]) {
+        foreach ($this->semester($year, $half) as ['employee' => $employee, 'lates' => $lates, 'undertimes' => $undertimes, 'habitual' => $habitual]) {
             // Text goes in as text: OpenSpout reads anything starting with "=" as a formula, even a name.
             $writer->addRow(new Row([
                 new StringCell($employee->full_name, null),
                 new StringCell($employee->plantilla_item ?? '', null),
                 new StringCell($employee->office->name, null),
-                ...array_map(Cell::fromValue(...), array_values($lates)),
+                ...collect($lates)->flatMap(fn (?int $count, string $month): array => [Cell::fromValue($count), Cell::fromValue($undertimes[$month])]),
                 new StringCell($habitual !== [] ? 'Yes' : '', null),
                 new StringCell(self::monthNames($habitual), null),
             ]));
@@ -141,18 +144,18 @@ final class HabitualTardiness
     }
 
     /**
-     * Each employee's lates in the month, for those with a DTR covering it.
-     * Kept ten minutes, since it computes every DTR of the month.
+     * Each employee's lates and undertimes in the month, for those with a DTR
+     * covering it. Kept ten minutes, since it computes every DTR of the month.
      *
      * shortcut: a cold half year computes up to seven months of DTRs, about a second each at 100 DTRs; store the monthly figures if this page gets slow.
      *
-     * @return array<int, int> employee id → lates
+     * @return array<int, array{lates: int, undertimes: int}> by employee id
      */
-    private function lates(CarbonImmutable $month): array
+    private function counts(CarbonImmutable $month): array
     {
-        return Cache::remember("tardiness.lates.{$month->format('Y-m')}", now()->addMinutes(10), fn (): array => collect($this->monthlyTotals->rows(null, $month))
+        return Cache::remember("tardiness.counts.{$month->format('Y-m')}", now()->addMinutes(10), fn (): array => collect($this->monthlyTotals->rows(null, $month))
             ->filter(fn (array $row): bool => $row['dtr'] !== null)
-            ->mapWithKeys(fn (array $row): array => [$row['employee']->id => $row['dtr']->lateCount])
+            ->mapWithKeys(fn (array $row): array => [$row['employee']->id => ['lates' => $row['dtr']->lateCount, 'undertimes' => $row['dtr']->undertimeCount]])
             ->all());
     }
 }

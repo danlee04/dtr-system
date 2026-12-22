@@ -462,6 +462,10 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
 - `x-filament::badge`, coloured by the enum's `getColor()`, always with its word.
 - Report notes ("No DTR uploaded", "10+ lates") are `warning` badges, and so is
   a month's count of ten or more lates. **Habitual** is `danger`.
+- Filament truncates a badge, so a squeezed column cuts it ("1…"). Where that
+  happens, show it whole (`.dtr-record-days`, `.dtr-tardiness` in `dtr.css`).
+- Habitual Tardiness puts each month's undertime count (**UT**, plain, no badge)
+  beside its lates, `is-dense` so the twelve columns fit a 1024px screen.
 
 ### Empty states
 

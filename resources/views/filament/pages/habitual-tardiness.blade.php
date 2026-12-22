@@ -45,25 +45,33 @@
             </p>
 
             <div class="dtr-grid-wrap is-full">
-                <table class="dtr-grid-table">
+                <table class="dtr-grid-table is-dense dtr-tardiness">
                     <thead>
+                        <tr class="dtr-grid-group">
+                            <th scope="col" class="dtr-grid-name"></th>
+                            @foreach ($months as $month)
+                                <th scope="colgroup" colspan="2" class="dtr-grid-divider">{{ $month->format('M') }}</th>
+                            @endforeach
+                            <th scope="col" class="dtr-grid-divider"></th>
+                        </tr>
                         <tr>
                             <th scope="col" class="dtr-grid-name">Employee</th>
                             @foreach ($months as $month)
-                                <th scope="col">{{ $month->format('M') }}<span class="dtr-grid-sub">lates</span></th>
+                                <th scope="col" class="dtr-grid-divider">Late</th>
+                                <th scope="col"><abbr title="Undertime">UT</abbr></th>
                             @endforeach
                             <th scope="col" class="dtr-grid-divider dtr-grid-start">Habitual</th>
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($rows as ['employee' => $employee, 'lates' => $lates, 'habitual' => $habitual])
+                        @foreach ($rows as ['employee' => $employee, 'lates' => $lates, 'undertimes' => $undertimes, 'habitual' => $habitual])
                             <tr wire:key="habitual-{{ $employee->id }}">
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
                                     <span class="dtr-grid-sub">{{ $employee->office?->name ?? 'No office' }}</span>
                                 </th>
-                                @foreach ($lates as $count)
-                                    <td class="dtr-grid-value">
+                                @foreach ($lates as $month => $count)
+                                    <td class="dtr-grid-value dtr-grid-divider">
                                         @if ($count === null)
                                             —
                                         @elseif ($count >= HabitualTardiness::LATES)
@@ -72,6 +80,7 @@
                                             {{ $count }}
                                         @endif
                                     </td>
+                                    <td class="dtr-grid-value">{{ $undertimes[$month] ?? '—' }}</td>
                                 @endforeach
                                 <td class="dtr-grid-divider">
                                     @if ($habitual !== [])
@@ -88,7 +97,7 @@
             </div>
 
             <p class="dtr-grid-hint dtr-grid-after">
-                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
+                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. UT is the number of undertimes in the month, an absent day counting as one; it does not count toward the rule. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
             </p>
         @else
             <x-filament::empty-state

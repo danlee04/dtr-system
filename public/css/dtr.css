@@ -1759,6 +1759,13 @@
         font-variant-numeric: tabular-nums;
     }
 
+    /* Habitual Tardiness: Filament truncates a badge, and the squeezed month columns cut "12" to "1…" (2026-12-22). */
+    .dtr-tardiness .fi-badge,
+    .dtr-tardiness .fi-badge .fi-badge-label {
+        overflow: visible;
+        text-overflow: clip;
+    }
+
     .dtr-grid-changed {
         background-color: color-mix(in oklab, var(--warning-400) 25%, transparent);
     }
