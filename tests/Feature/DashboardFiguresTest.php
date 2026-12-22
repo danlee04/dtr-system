@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DtrSlot;
 use App\Enums\LeaveApplicationStatus;
 use App\Enums\LeaveType;
 use App\Enums\LedgerKind;
@@ -10,6 +11,7 @@ use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\LeaveApplication;
 use App\Models\LeaveLedgerEntry;
+use App\Models\ManualTap;
 use App\Models\Office;
 use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
@@ -84,6 +86,20 @@ class DashboardFiguresTest extends TestCase
         $this->assertSame(['late' => 0, 'undertime' => 0], $month['byWeekday'][7]);
         // Of three days at work, one began on time.
         $this->assertSame(33, $month['onTimeRate']);
+    }
+
+    public function test_a_change_to_a_dtr_shows_at_once_not_after_ten_minutes(): void
+    {
+        $ana = $this->staff();
+        $october = CarbonImmutable::parse('2026-10-01');
+        $this->assertSame(0, $this->figures->month($october)['dtrs']);
+
+        $this->day($ana, '2026-10-01', in: '08:10');
+        $this->assertSame(10, $this->figures->month($october)['late']);
+
+        // HR types the right time in over a late the device got wrong.
+        ManualTap::factory()->for($ana)->create(['date' => '2026-10-01', 'slot' => DtrSlot::AmArrival, 'time' => '08:00']);
+        $this->assertSame(0, $this->figures->month($october)['late']);
     }
 
     public function test_the_offices_not_done_come_furthest_behind_first(): void

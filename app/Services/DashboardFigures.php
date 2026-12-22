@@ -14,9 +14,12 @@ use App\Models\LeaveApplication;
 use App\Services\Attendance\MonthlyTotals;
 use App\Services\Leave\LeavePosting;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Carbon\CarbonPeriod;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The figures on the staff dashboard (filament.dashboard), a method for each
@@ -44,8 +47,28 @@ final class DashboardFigures
      */
     public function month(CarbonImmutable $month): array
     {
-        // "offices" replaced "officesBehind" (2026-11-20); a new key, so a cached copy of the old shape is never read.
-        return Cache::remember("dashboard.month.v2.{$month->format('Y-m')}", now()->addMinutes(10), fn (): array => $this->computeMonth($month));
+        return Cache::remember(self::cacheKey($month), now()->addMinutes(10), fn (): array => $this->computeMonth($month));
+    }
+
+    /**
+     * Drops month()'s figures kept for the months from $from to $to, so a DTR
+     * uploaded, changed or removed shows at once, not in up to ten minutes
+     * (HR, 2026-12-22). After the commit, or a page opened in between would
+     * keep the old figures again.
+     */
+    public static function forget(CarbonInterface $from, ?CarbonInterface $to = null): void
+    {
+        DB::afterCommit(function () use ($from, $to): void {
+            foreach (CarbonPeriod::create($from->toImmutable()->startOfMonth(), '1 month', ($to ?? $from)->toImmutable()->startOfMonth()) as $month) {
+                Cache::forget(self::cacheKey($month));
+            }
+        });
+    }
+
+    /** "offices" replaced "officesBehind" (2026-11-20); a new key, so a cached copy of the old shape is never read. */
+    private static function cacheKey(CarbonInterface $month): string
+    {
+        return "dashboard.month.v2.{$month->format('Y-m')}";
     }
 
     /**
