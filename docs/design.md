@@ -464,8 +464,9 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
   a month's count of ten or more lates. **Habitual** is `danger`.
 - Filament truncates a badge, so a squeezed column cuts it ("1…"). Where that
   happens, show it whole (`.dtr-record-days`, `.dtr-tardiness` in `dtr.css`).
-- Habitual Tardiness puts each month's undertime count (**UT**, plain, no badge)
-  beside its lates, `is-dense` so the twelve columns fit a 1024px screen.
+- Habitual Tardiness puts each month's undertime count (**UT**) beside its lates,
+  a `warning` badge at ten or more as the lates have. Both badges are
+  `size="sm"` and the grid `is-dense`, so the twelve columns fit a 1024px screen.
 
 ### Empty states
 

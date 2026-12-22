@@ -75,12 +75,20 @@
                                         @if ($count === null)
                                             —
                                         @elseif ($count >= HabitualTardiness::LATES)
-                                            <x-filament::badge color="warning">{{ $count }}</x-filament::badge>
+                                            <x-filament::badge color="warning" size="sm">{{ $count }}</x-filament::badge>
                                         @else
                                             {{ $count }}
                                         @endif
                                     </td>
-                                    <td class="dtr-grid-value">{{ $undertimes[$month] ?? '—' }}</td>
+                                    <td class="dtr-grid-value">
+                                        @if ($undertimes[$month] === null)
+                                            —
+                                        @elseif ($undertimes[$month] >= HabitualTardiness::UNDERTIMES)
+                                            <x-filament::badge color="warning" size="sm">{{ $undertimes[$month] }}</x-filament::badge>
+                                        @else
+                                            {{ $undertimes[$month] }}
+                                        @endif
+                                    </td>
                                 @endforeach
                                 <td class="dtr-grid-divider">
                                     @if ($habitual !== [])
@@ -97,7 +105,7 @@
             </div>
 
             <p class="dtr-grid-hint dtr-grid-after">
-                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. UT is the number of undertimes in the month, an absent day counting as one; it does not count toward the rule. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
+                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. UT is the number of undertimes in the month, an absent day counting as one; ten or more is marked as the lates are, but UT does not count toward the rule. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
             </p>
         @else
             <x-filament::empty-state

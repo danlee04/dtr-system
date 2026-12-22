@@ -27,6 +27,9 @@ final class HabitualTardiness
     /** Lates in a month that count toward the rule. */
     public const int LATES = MonthlyTotals::FREQUENT_LATES;
 
+    /** Undertimes in a month that get the same mark as ten lates; not part of the rule. */
+    public const int UNDERTIMES = 10;
+
     public function __construct(private MonthlyTotals $monthlyTotals) {}
 
     /**
