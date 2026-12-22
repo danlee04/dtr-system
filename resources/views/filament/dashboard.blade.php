@@ -119,7 +119,7 @@
             </div>
         @endif
 
-        <p class="dtr-dash-muted">{{ $month['dayEquivalent'] }} days of leave by the CSC table, from {{ $month['dtrs'] }} of {{ $month['staff'] }} staff's DTRs. A DTR change shows at once; a leave, OB, holiday or schedule change within 10 minutes.</p>
+        <p class="dtr-dash-muted">{{ $month['dayEquivalent'] }} days of leave by the CSC table, from {{ $month['dtrs'] }} of {{ $month['staff'] }} staff's DTRs.</p>
     </section>
 
     {{-- C: quick actions, two by two. --}}

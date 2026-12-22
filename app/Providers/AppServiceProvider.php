@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Policies\ActivityPolicy;
+use App\Services\Attendance\CachedFigures;
 use App\Services\Attendance\PunchSources\PunchSource;
 use App\Services\Attendance\PunchSources\ZktecoPunchSource;
 use Carbon\CarbonImmutable;
@@ -42,6 +43,8 @@ class AppServiceProvider extends ServiceProvider
     {
         // The activity log's model lives in the package, so its policy is not found by name.
         Gate::policy(Activity::class, ActivityPolicy::class);
+
+        CachedFigures::watch();
 
         $this->configureDefaults();
         $this->configureModals();

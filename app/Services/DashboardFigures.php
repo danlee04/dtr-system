@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The figures on the staff dashboard (filament.dashboard), a method for each
- * card. month() computes every DTR of the month, so it is kept ten minutes.
+ * card. month() computes every DTR of the month, so it is kept ten minutes;
+ * CachedFigures drops it as soon as anything it is worked out from changes.
  */
 final class DashboardFigures
 {
@@ -51,10 +52,10 @@ final class DashboardFigures
     }
 
     /**
-     * Drops month()'s figures kept for the months from $from to $to, so a DTR
-     * uploaded, changed or removed shows at once, not in up to ten minutes
-     * (HR, 2026-12-22). After the commit, or a page opened in between would
-     * keep the old figures again.
+     * Drops month()'s figures kept for the months from $from to $to
+     * (CachedFigures calls it on a change), so the dashboard shows the change
+     * at once. After the commit, or a page opened in between would keep the
+     * old figures again.
      */
     public static function forget(CarbonInterface $from, ?CarbonInterface $to = null): void
     {

@@ -48,10 +48,9 @@ final class HabitualTardiness
     }
 
     /**
-     * Drops the counts kept for the months from $from to $to, so a DTR uploaded,
-     * changed or removed shows on the page at once, not in up to ten minutes
-     * (HR, 2026-12-22). After the commit, or a page opened in between would
-     * keep the old counts again.
+     * Drops the counts kept for the months from $from to $to (CachedFigures
+     * calls it on a change), so the page shows the change at once. After the
+     * commit, or a page opened in between would keep the old counts again.
      */
     public static function forget(CarbonInterface $from, ?CarbonInterface $to = null): void
     {
@@ -166,7 +165,8 @@ final class HabitualTardiness
 
     /**
      * Each employee's lates and undertimes in the month, for those with a DTR
-     * covering it. Kept ten minutes, since it computes every DTR of the month.
+     * covering it. Kept ten minutes, since it computes every DTR of the month;
+     * CachedFigures drops it as soon as anything it is worked out from changes.
      *
      * shortcut: a cold half year computes up to seven months of DTRs, about a second each at 100 DTRs; store the monthly figures if this page gets slow.
      *

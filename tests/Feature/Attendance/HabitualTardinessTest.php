@@ -3,6 +3,8 @@
 namespace Tests\Feature\Attendance;
 
 use App\Enums\DtrSlot;
+use App\Enums\EmploymentStatus;
+use App\Models\DayException;
 use App\Models\DtrUpload;
 use App\Models\Employee;
 use App\Models\ManualTap;
@@ -122,6 +124,25 @@ class HabitualTardinessTest extends TestCase
         $this->assertSame(10, $this->half(2026, 1)[0]['lates']['2026-02']);
 
         DtrUpload::query()->sole()->delete();
+        $this->assertSame([], $this->half(2026, 1));
+    }
+
+    public function test_any_change_a_dtr_is_worked_out_from_shows_at_once(): void
+    {
+        $ana = $this->staff();
+        $this->lates($ana, '2026-02', 10);
+        $this->assertSame(10, $this->half(2026, 1)[0]['lates']['2026-02']);
+
+        // An OB on a morning she was late.
+        $ob = DayException::factory()->for($ana)->create(['date_from' => '2026-02-02', 'date_to' => '2026-02-02']);
+        $this->assertSame([], $this->half(2026, 1));
+
+        // Moved to March: February has its ten lates again.
+        $ob->update(['date_from' => '2026-03-02', 'date_to' => '2026-03-02']);
+        $this->assertSame(10, $this->half(2026, 1)[0]['lates']['2026-02']);
+
+        // No longer earning leave credits, so not counted in any month.
+        $ana->update(['employment_status' => EmploymentStatus::JobOrder]);
         $this->assertSame([], $this->half(2026, 1));
     }
 
