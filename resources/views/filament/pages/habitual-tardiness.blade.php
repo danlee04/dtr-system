@@ -105,7 +105,7 @@
             </div>
 
             <p class="dtr-grid-hint dtr-grid-after">
-                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. UT is the number of undertimes in the month, an absent day counting as one; ten or more is marked as the lates are, but UT does not count toward the rule. Only staff who earn leave credits are counted, from their uploaded DTRs; the figures refresh every 10 minutes.
+                Late ten or more times in a month, in two months of the same half year or in two months in a row, is habitual tardiness under CSC rules. Every late counts once: late in the morning and again after lunch is two. UT is the number of undertimes in the month, an absent day counting as one; ten or more is marked as the lates are, but UT does not count toward the rule. Only staff who earn leave credits are counted, from their uploaded DTRs. A DTR uploaded or removed, or a time HR fills in, shows at once; a change to a leave, OB, holiday or schedule shows within 10 minutes.
             </p>
         @else
             <x-filament::empty-state

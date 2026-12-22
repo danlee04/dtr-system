@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Services\Attendance\ComputedDay;
 use App\Services\Attendance\ComputedDtr;
 use App\Services\Attendance\DtrCalculator;
+use App\Services\Attendance\HabitualTardiness;
 use Carbon\CarbonImmutable;
 use Database\Factories\DtrUploadFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -34,6 +35,16 @@ class DtrUpload extends Model
 
     /** @var Collection<int, DayException>|null */
     private ?Collection $dayExceptions = null;
+
+    /** A change shows on Habitual Tardiness at once, not after its ten minutes (HR, 2026-12-22). */
+    protected static function booted(): void
+    {
+        $forget = function (DtrUpload $upload): void {
+            HabitualTardiness::forget($upload->period_start, $upload->period_end);
+        };
+        static::saved($forget);
+        static::deleted($forget);
+    }
 
     /** The DTR judged against the app's schedules, worked out once per request; see DtrCalculator. */
     public function computed(): ComputedDtr

@@ -4,8 +4,11 @@ namespace App\Services\Attendance;
 
 use App\Models\Employee;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Carbon\CarbonPeriod;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
@@ -42,6 +45,21 @@ final class HabitualTardiness
         $first = CarbonImmutable::create($year, $half === 1 ? 1 : 7);
 
         return array_map(fn (int $offset): CarbonImmutable => $first->addMonths($offset), range(0, 5));
+    }
+
+    /**
+     * Drops the counts kept for the months from $from to $to, so a DTR uploaded,
+     * changed or removed shows on the page at once, not in up to ten minutes
+     * (HR, 2026-12-22). After the commit, or a page opened in between would
+     * keep the old counts again.
+     */
+    public static function forget(CarbonInterface $from, ?CarbonInterface $to = null): void
+    {
+        DB::afterCommit(function () use ($from, $to): void {
+            foreach (CarbonPeriod::create($from->toImmutable()->startOfMonth(), '1 month', ($to ?? $from)->toImmutable()->startOfMonth()) as $month) {
+                Cache::forget(self::cacheKey($month));
+            }
+        });
     }
 
     /** "January–June 2026" or "July–December 2026". */
@@ -156,9 +174,14 @@ final class HabitualTardiness
      */
     private function counts(CarbonImmutable $month): array
     {
-        return Cache::remember("tardiness.counts.{$month->format('Y-m')}", now()->addMinutes(10), fn (): array => collect($this->monthlyTotals->rows(null, $month))
+        return Cache::remember(self::cacheKey($month), now()->addMinutes(10), fn (): array => collect($this->monthlyTotals->rows(null, $month))
             ->filter(fn (array $row): bool => $row['dtr'] !== null)
             ->mapWithKeys(fn (array $row): array => [$row['employee']->id => ['lates' => $row['dtr']->lateCount, 'undertimes' => $row['dtr']->undertimeCount]])
             ->all());
+    }
+
+    private static function cacheKey(CarbonInterface $month): string
+    {
+        return "tardiness.counts.{$month->format('Y-m')}";
     }
 }

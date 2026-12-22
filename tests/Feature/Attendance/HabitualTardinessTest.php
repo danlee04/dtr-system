@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Attendance;
 
+use App\Enums\DtrSlot;
 use App\Models\DtrUpload;
 use App\Models\Employee;
+use App\Models\ManualTap;
 use App\Models\Office;
 use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
@@ -101,6 +103,26 @@ class HabitualTardinessTest extends TestCase
 
         $this->assertSame(['2026-01' => null, '2026-02' => 0, '2026-03' => 10, '2026-04' => 12, '2026-05' => null, '2026-06' => null], $row['undertimes']);
         $this->assertSame([], $row['habitual']);
+    }
+
+    public function test_a_change_to_a_dtr_shows_at_once_not_after_ten_minutes(): void
+    {
+        $this->assertSame([], $this->half(2026, 1));
+
+        // A DTR uploaded after the page was opened.
+        $ana = $this->staff();
+        $this->lates($ana, '2026-02', 10);
+        $this->assertSame(10, $this->half(2026, 1)[0]['lates']['2026-02']);
+
+        // HR types the right time in over a late the device got wrong.
+        $tap = ManualTap::factory()->for($ana)->create(['date' => '2026-02-02', 'slot' => DtrSlot::AmArrival, 'time' => '08:00']);
+        $this->assertSame([], $this->half(2026, 1));
+
+        $tap->delete();
+        $this->assertSame(10, $this->half(2026, 1)[0]['lates']['2026-02']);
+
+        DtrUpload::query()->sole()->delete();
+        $this->assertSame([], $this->half(2026, 1));
     }
 
     public function test_june_and_july_run_on_so_they_count_in_either_half_year(): void

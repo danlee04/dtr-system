@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\DtrSlot;
 use App\Enums\ManualTapReason;
+use App\Services\Attendance\HabitualTardiness;
 use Database\Factories\ManualTapFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -23,6 +24,16 @@ class ManualTap extends Model
 {
     /** @use HasFactory<ManualTapFactory> */
     use HasFactory, LogsActivity;
+
+    /** A change shows on Habitual Tardiness at once, not after its ten minutes (HR, 2026-12-22). */
+    protected static function booted(): void
+    {
+        $forget = function (ManualTap $tap): void {
+            HabitualTardiness::forget($tap->date);
+        };
+        static::saved($forget);
+        static::deleted($forget);
+    }
 
     /** @return BelongsTo<Employee, $this> */
     public function employee(): BelongsTo
