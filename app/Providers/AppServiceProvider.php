@@ -6,6 +6,7 @@ use App\Policies\ActivityPolicy;
 use App\Services\Attendance\CachedFigures;
 use App\Services\Attendance\PunchSources\PunchSource;
 use App\Services\Attendance\PunchSources\ZktecoPunchSource;
+use App\Services\DataVersion;
 use Carbon\CarbonImmutable;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -17,8 +18,10 @@ use Filament\Schemas\Components\Icon;
 use Filament\Schemas\Components\Text;
 use Filament\Tables\Columns\Column;
 use Filament\Tables\Columns\TextColumn;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
@@ -45,6 +48,14 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Activity::class, ActivityPolicy::class);
 
         CachedFigures::watch();
+
+        // Any record saved or removed tells the pages left open to refresh. An activity only records another
+        // change, and a notification read changes nothing on a page but its bell, which refreshes itself.
+        Event::listen(['eloquent.saved: *', 'eloquent.deleted: *'], static function (string $event, array $data): void {
+            if (! $data[0] instanceof Activity && ! $data[0] instanceof DatabaseNotification) {
+                DataVersion::bump();
+            }
+        });
 
         $this->configureDefaults();
         $this->configureModals();

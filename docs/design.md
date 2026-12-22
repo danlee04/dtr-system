@@ -157,6 +157,9 @@ decoration.
     middle of the screen dimmed to 50%, "Still there?", the seconds left, and Stay signed
     in (focused). Any activity closes it. The sign-in page then says "Signed out after 30
     minutes without activity".
+  - **Live refresh** (HR, 2026-12-22; `filament.live-refresh`): a page left open refreshes
+    in place within about 15 seconds of a record changing anywhere, with no reload and no
+    message. It waits while a modal or a dropdown is open or the cursor is in a field.
   - **Sidebar:** 16rem wide, down the screen's whole left edge in a navy gradient
     (HR's reference, 2026-11-23; a white card set 8px in before), with white words
     and solid icons, headings in 14px, and a bright blue gradient pill

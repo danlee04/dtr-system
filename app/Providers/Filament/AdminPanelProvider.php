@@ -70,6 +70,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::SIMPLE_LAYOUT_END, fn (): View => view('filament.auth.login-aside'), scopes: Login::class)
             // Signs out after 30 idle minutes, with a minute's warning (HR, 2026-12-02).
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.idle-logout'))
+            // Refreshes a page left open once a record changes (HR, 2026-12-22).
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.live-refresh'))
             ->profile(ChangePassword::class, isSimple: false)
             ->colors([
                 'primary' => Color::Blue,
