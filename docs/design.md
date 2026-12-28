@@ -715,6 +715,7 @@ Everyone's own page, from the user menu (`App\Filament\Pages\Auth\ChangePassword
 | Current | `--gray-100` fill, `--gray-950` text, weight 500 | The open page in the sidebar |
 | Current row | Faint amber tint | The grid row being typed in |
 | Disabled | Filament's own | Buttons and inputs |
+| Not allowed | The action stays, disabled, its reason in a tooltip (the policy's `Response::deny()` message with `->authorizationTooltip()`) | Delete on a schedule employees or the roster use (2026-12-28) |
 | Loading | Filament's spinners on buttons and tables | Saving, downloading |
 | Unsaved | Amber tint on the cell, and a warning badge "N unsaved changes" counted on the server | Grids; changing the month is refused while any are unsaved |
 | Invalid | Red ring on the field or cell, and the problem in words | Forms and grids |

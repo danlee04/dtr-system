@@ -8,6 +8,7 @@ use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
 use App\Models\User;
 use Filament\Actions\Testing\TestAction;
+use Filament\Forms\Components\Field;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
@@ -210,7 +211,22 @@ class ScheduleResourceTest extends TestCase
         Livewire::test(ListSchedules::class)->mountAction('create')
             ->fillForm($this->regular(['block2_in' => null]))
             ->callMountedAction()
-            ->assertHasFormErrors(['block2_in' => 'A schedule with a lunch break needs its Second in. For hours with no break, clear First out too.']);
+            ->assertHasFormErrors(['block2_in' => 'A schedule with a lunch break needs its Second in. For hours with no break, put the end time in First out and clear Second out.']);
+    }
+
+    public function test_a_breaks_second_in_and_out_can_be_cleared(): void
+    {
+        // Rendered as required, the two fields kept the browser from saving 11-7 once HR cleared them (HR, 2026-12-28).
+        $schedule = Schedule::factory()->create();
+
+        Livewire::test(ListSchedules::class)->mountAction(TestAction::make('edit')->table($schedule))
+            ->assertFormFieldExists('block2_in', fn (Field $field): bool => ! $field->isRequired())
+            ->assertFormFieldExists('block2_out', fn (Field $field): bool => ! $field->isRequired())
+            ->fillForm(['block1_out' => '17:00', 'block2_in' => null, 'block2_out' => null])
+            ->callMountedAction()
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(['08:00', '17:00'], $schedule->refresh()->times());
     }
 
     public function test_times_that_run_past_24_hours_are_refused(): void
@@ -244,7 +260,7 @@ class ScheduleResourceTest extends TestCase
         Livewire::test(ListSchedules::class)->mountAction('create')
             ->fillForm($this->regular(['block2_out' => null]))
             ->callMountedAction()
-            ->assertHasFormErrors(['block2_out' => 'required']);
+            ->assertHasFormErrors(['block2_out' => 'required_with']);
     }
 
     public function test_off_is_kept_for_the_roster(): void
@@ -279,7 +295,11 @@ class ScheduleResourceTest extends TestCase
         $schedule = Schedule::factory()->create();
         ScheduleAssignment::factory()->for($schedule)->create();
 
-        Livewire::test(ListSchedules::class)->assertActionHidden(TestAction::make('delete')->table($schedule));
+        // Shown but disabled, with the reason, rather than hidden (HR, 2026-12-28).
+        Livewire::test(ListSchedules::class)
+            ->assertActionVisible(TestAction::make('delete')->table($schedule))
+            ->assertActionDisabled(TestAction::make('delete')->table($schedule))
+            ->assertSee('Employees have this as their schedule, and their DTRs, past months included, are worked out from it. Turn off Active instead.');
     }
 
     public function test_a_schedule_on_the_roster_cannot_be_deleted(): void
@@ -287,7 +307,10 @@ class ScheduleResourceTest extends TestCase
         $schedule = Schedule::factory()->rosterOnly()->create();
         RosterEntry::factory()->for($schedule)->create();
 
-        Livewire::test(ListSchedules::class)->assertActionHidden(TestAction::make('delete')->table($schedule));
+        Livewire::test(ListSchedules::class)
+            ->assertActionVisible(TestAction::make('delete')->table($schedule))
+            ->assertActionDisabled(TestAction::make('delete')->table($schedule))
+            ->assertSee('The duty roster uses this schedule, past months included, and DTRs are worked out from it. Turn off Active instead.');
     }
 
     public function test_changing_a_schedules_hours_is_recorded(): void

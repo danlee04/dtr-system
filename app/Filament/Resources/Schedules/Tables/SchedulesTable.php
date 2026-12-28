@@ -42,7 +42,8 @@ class SchedulesTable
             ])
             ->recordActions([
                 EditAction::make(),
-                DeleteAction::make(),
+                // Disabled with the policy's reason, not hidden, so HR knows why (2026-12-28).
+                DeleteAction::make()->authorizationTooltip(),
             ]);
     }
 }
