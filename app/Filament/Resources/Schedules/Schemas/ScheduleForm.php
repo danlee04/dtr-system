@@ -88,9 +88,12 @@ class ScheduleForm
                             ->required(fn (Get $get): bool => blank($get('block2_out')) || filled($get('block2_in')))
                             ->mutateDehydratedStateUsing(fn (?string $state, Get $get): ?string => $state ?? (blank($get('block2_in')) ? $get('block2_out') : null)),
                         self::time('block2_in', 'Second in')
-                            ->required(fn (Get $get): bool => filled($get('block2_out')) && filled($get('block1_out'))),
+                            ->required(fn (Get $get): bool => filled($get('block2_out')) && filled($get('block1_out')))
+                            // HR met a bare "required" and took Second in for a field that cannot be left out (2026-12-28).
+                            ->validationMessages(['required' => 'A schedule with a lunch break needs its Second in. For hours with no break, clear First out too.']),
+                        // required(), not requiredWith(): only a field that is required loses its "(optional)" mark, and with a second in this one is.
                         self::time('block2_out', 'Second out')
-                            ->requiredWith('block2_in')
+                            ->required(fn (Get $get): bool => filled($get('block2_in')))
                             ->mutateDehydratedStateUsing(fn (?string $state, Get $get): ?string => blank($get('block1_out')) && blank($get('block2_in')) ? null : $state),
                         // The 4 PM to 8 AM duty is two days: typed on Nov 2 in the roster, it takes Nov 3 too (HR, 2026-12-02).
                         Select::make('days_covered')

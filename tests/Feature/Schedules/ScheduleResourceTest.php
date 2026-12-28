@@ -206,10 +206,11 @@ class ScheduleResourceTest extends TestCase
 
     public function test_a_break_still_needs_both_of_its_ends(): void
     {
+        // The message says how to make hours with no break, since HR met a bare "required" (HR, 2026-12-28).
         Livewire::test(ListSchedules::class)->mountAction('create')
             ->fillForm($this->regular(['block2_in' => null]))
             ->callMountedAction()
-            ->assertHasFormErrors(['block2_in']);
+            ->assertHasFormErrors(['block2_in' => 'A schedule with a lunch break needs its Second in. For hours with no break, clear First out too.']);
     }
 
     public function test_times_that_run_past_24_hours_are_refused(): void
@@ -243,7 +244,7 @@ class ScheduleResourceTest extends TestCase
         Livewire::test(ListSchedules::class)->mountAction('create')
             ->fillForm($this->regular(['block2_out' => null]))
             ->callMountedAction()
-            ->assertHasFormErrors(['block2_out' => 'required_with']);
+            ->assertHasFormErrors(['block2_out' => 'required']);
     }
 
     public function test_off_is_kept_for_the_roster(): void
