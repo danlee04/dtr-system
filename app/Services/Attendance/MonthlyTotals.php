@@ -33,14 +33,15 @@ final class MonthlyTotals
     /**
      * The staff who earn leave credits and are active, or were separated in
      * or after the month, of one office or of all, surname first, each with
-     * the month's figures (null when no DTR covers the month) and what HR
+     * the month's figures (null when no DTR covers the month), whether every
+     * DTR of the month is final (null with none; HR, 2026-12-28) and what HR
      * should look at. Only their DTRs are computed. Someone who resigned on
      * the 31st and was set inactive since keeps the row payroll needs for the
      * final pay (2026-11-20).
      *
      * shortcut: computes every DTR of the month on each call, all at once (about 0.3 s for 92 DTRs, 2026-11-24); keep the results if a month of several hundred gets slow.
      *
-     * @return list<array{employee: Employee, dtr: ComputedDtr|null, notes: list<string>, withoutPay: array{dtr: string, leave: string, total: string}}>
+     * @return list<array{employee: Employee, dtr: ComputedDtr|null, final: bool|null, notes: list<string>, withoutPay: array{dtr: string, leave: string, total: string}}>
      */
     public function rows(?Office $office, CarbonImmutable $month): array
     {
@@ -69,12 +70,13 @@ final class MonthlyTotals
             $withoutPay = ['dtr' => $fromDtr, 'leave' => $fromLeave, 'total' => bcadd($fromDtr, $fromLeave, 3)];
 
             if (! $uploads->has($employee->id)) {
-                return ['employee' => $employee, 'dtr' => null, 'notes' => ['No DTR uploaded'], 'withoutPay' => $withoutPay];
+                return ['employee' => $employee, 'dtr' => null, 'final' => null, 'notes' => ['No DTR uploaded'], 'withoutPay' => $withoutPay];
             }
 
             $dtr = $this->combine($uploads->get($employee->id), $month);
+            $final = $uploads->get($employee->id)->every(fn (DtrUpload $upload): bool => $upload->isFinal());
 
-            return ['employee' => $employee, 'dtr' => $dtr, 'notes' => $this->notes($dtr), 'withoutPay' => $withoutPay];
+            return ['employee' => $employee, 'dtr' => $dtr, 'final' => $final, 'notes' => $this->notes($dtr), 'withoutPay' => $withoutPay];
         })->all();
     }
 
@@ -106,7 +108,7 @@ final class MonthlyTotals
         $hours = (new Style)->setFormat('[h]:mm');
         $duration = fn (?int $minutes): Cell => Cell::fromValue($minutes === null ? null : $minutes / 1440, $minutes === null ? null : $hours);
 
-        foreach ($this->rows($office, $month) as ['employee' => $employee, 'dtr' => $dtr, 'notes' => $notes, 'withoutPay' => $withoutPay]) {
+        foreach ($this->rows($office, $month) as ['employee' => $employee, 'dtr' => $dtr, 'final' => $final, 'notes' => $notes, 'withoutPay' => $withoutPay]) {
             // Text goes in as text: OpenSpout reads anything starting with "=" as a formula, even a name.
             $writer->addRow(new Row([
                 new StringCell($employee->full_name, null),
@@ -123,7 +125,7 @@ final class MonthlyTotals
                     (float) $withoutPay['leave'],
                     (float) $withoutPay['total'],
                 ]),
-                new StringCell(implode('; ', $notes), null),
+                new StringCell(implode('; ', [...($final === false ? ['Not final'] : []), ...$notes]), null),
             ]));
         }
 

@@ -421,10 +421,10 @@ final class DtrCalculator
     }
 
     /**
-     * The schedule's times for each part of the day on an OB, travel order or
-     * gate pass, which the DTR shows in its blanks, as the paper form does
-     * (HR, 2026-11-19; a gate pass too, 2026-11-23). Leave gets none: the
-     * employee was not at work.
+     * The schedule's times for each part of the day on an OB, travel order,
+     * gate pass or CTO, which the DTR shows in its blanks, as the paper form does
+     * (HR, 2026-11-19; a gate pass too, 2026-11-23; a CTO, 2026-12-28). Leave
+     * gets none: the employee was not at work.
      *
      * @param  array<int, array{in: int, out: int}>  $halves
      * @param  array<int, AttendanceStatus>  $covered
@@ -435,7 +435,7 @@ final class DtrCalculator
         $away = [];
 
         foreach ($covered as $index => $status) {
-            if (! in_array($status, [AttendanceStatus::OfficialBusiness, AttendanceStatus::TravelOrder, AttendanceStatus::GatePass], true)) {
+            if (! in_array($status, [AttendanceStatus::OfficialBusiness, AttendanceStatus::TravelOrder, AttendanceStatus::GatePass, AttendanceStatus::Cto], true)) {
                 continue;
             }
 

@@ -193,6 +193,24 @@ class MonthlyTotalsTest extends TestCase
         $this->assertSame([], $rows[$ben->id]['notes']);
     }
 
+    public function test_a_month_is_final_only_once_every_dtr_of_it_is(): void
+    {
+        $ana = $this->staff();
+        $ben = $this->staff();
+        $cara = $this->staff();
+        $this->upload($ana, '2026-10-01', '2026-10-15');
+        $this->upload($ana, '2026-10-16', '2026-10-31');
+        $this->upload($ben, '2026-10-01', '2026-10-15');
+        $this->upload($ben, '2026-10-16', '2026-10-31');
+        // HR marks it so they know whose figures can still change (HR, 2026-12-28).
+        DtrUpload::query()->whereBelongsTo($ana)->update(['finalized_at' => now()]);
+        DtrUpload::query()->whereBelongsTo($ben)->where('period_start', '2026-10-01')->update(['finalized_at' => now()]);
+
+        $rows = $this->october();
+
+        $this->assertSame([true, false, null], [$rows[$ana->id]['final'], $rows[$ben->id]['final'], $rows[$cara->id]['final']]);
+    }
+
     public function test_days_without_a_schedule_are_noted(): void
     {
         $ana = $this->staff(scheduleFrom: '2026-10-02');
@@ -215,7 +233,7 @@ class MonthlyTotalsTest extends TestCase
 
         // Numbers stay numbers, so HR can add them up in Excel. Half an hour is 0:30, and 0.062 day by the table.
         // The three without-pay columns are numbers too, 0 when there is none.
-        $this->assertContains(['Abad, Ana', '2019-0001', 'Nursing Service', 1, '0:30', 0, '0:00', 0, 0.062, 0, 0, 0, ''], $rows);
+        $this->assertContains(['Abad, Ana', '2019-0001', 'Nursing Service', 1, '0:30', 0, '0:00', 0, 0.062, 0, 0, 0, 'Not final'], $rows);
         $this->assertContains(['Bautista, Ben', '2019-0002', 'Nursing Service', '', '', '', '', '', '', 0, 0, 0, 'No DTR uploaded'], $rows);
         $this->assertContains(['Cruz, Carlo', '2019-0003', 'Pharmacy', '', '', '', '', '', '', 0, 0, 0, 'No DTR uploaded'], $rows);
     }

@@ -121,6 +121,20 @@ class MonthlySummaryPageTest extends TestCase
             ->assertActionHidden('download');
     }
 
+    public function test_a_dtr_not_yet_final_is_marked(): void
+    {
+        foreach (['Abad' => null, 'Bautista' => now()] as $surname => $finalizedAt) {
+            $employee = Employee::factory()->for($this->nursing)->create(['last_name' => $surname, 'first_name' => 'Pat', 'middle_name' => null]);
+            ScheduleAssignment::factory()->for($employee)->for(Schedule::factory())->create(['effective_from' => '2026-10-01']);
+            DtrUpload::factory()->for($employee)->create(['period_start' => '2026-10-01', 'period_end' => '2026-10-31', 'finalized_at' => $finalizedAt]);
+        }
+
+        $page = Livewire::test(MonthlySummary::class)->assertSeeInOrder(['Abad, Pat', 'Not final', 'Bautista, Pat']);
+
+        // One mark, Abad's.
+        $this->assertSame(1, substr_count($page->html(), 'Not final'));
+    }
+
     public function test_without_pay_only_lists_the_employees_with_any(): void
     {
         config(['leave.start_date' => '2026-10-01']);

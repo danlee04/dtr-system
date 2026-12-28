@@ -264,6 +264,23 @@ class DtrCalculatorTest extends TestCase
         $this->assertSame([[], 'Gate pass (afternoon)'], [$days['2026-10-15']->missing, $days['2026-10-15']->note]);
     }
 
+    public function test_cto_covers_its_part_of_the_day_and_fills_its_times_like_an_ob(): void
+    {
+        $employee = $this->regular();
+        // Compensatory time-off (HR, 2026-12-28): excused, no leave credits charged, its blanks showing the schedule's times.
+        DayException::factory()->for($employee)->create(['type' => ExceptionType::Cto, 'date_from' => '2026-10-16', 'date_to' => '2026-10-16']);
+        DayException::factory()->for($employee)->create(['type' => ExceptionType::Cto, 'date_from' => '2026-10-15', 'date_to' => '2026-10-15', 'coverage' => LeaveCoverage::SecondHalf]);
+
+        $days = $this->compute($employee, ['2026-10-15' => ['am_arrival' => '07:55', 'am_departure' => '12:00']])->days;
+
+        $this->assertSame([AttendanceStatus::Cto, 0, 0, 0, 0], $this->figures($days['2026-10-16']));
+        $this->assertSame(0.0, $days['2026-10-16']->absent);
+        $this->assertSame(['time' => '08:00', 'status' => AttendanceStatus::Cto], $days['2026-10-16']->awayTimes['am_arrival']);
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($days['2026-10-15']));
+        $this->assertSame([[], 'CTO (afternoon)'], [$days['2026-10-15']->missing, $days['2026-10-15']->note]);
+        $this->assertSame(['pm_arrival', 'pm_departure'], array_keys($days['2026-10-15']->awayTimes));
+    }
+
     public function test_leave_in_the_morning_and_ob_in_the_afternoon_cover_the_day(): void
     {
         $employee = $this->regular();

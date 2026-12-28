@@ -725,6 +725,19 @@ class DtrUploadResourceTest extends TestCase
             ->assertMountedActionModalSeeHtml('<span class="dtr-grid-time">5:00 PM</span> <span class="dtr-grid-hr-tag">GP</span>');
     }
 
+    public function test_a_day_on_cto_shows_the_schedules_times_marked_cto(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $upload = $this->uploadWithoutTimeOut();
+        DayException::factory()->for($upload->employee)->create(['type' => ExceptionType::Cto, 'date_from' => '2026-10-29', 'date_to' => '2026-10-29']);
+
+        // As an OB fills its blanks (HR, 2026-12-28).
+        Livewire::test(ListDtrUploads::class)
+            ->mountAction(TestAction::make('view')->table($upload))
+            ->assertMountedActionModalSeeHtml('<span class="dtr-grid-time">8:00 AM</span> <span class="dtr-grid-hr-tag">CTO</span>')
+            ->assertMountedActionModalSeeHtml('aria-label="Change or remove the CTO, Oct 29, 2026"');
+    }
+
     public function test_a_gate_pass_or_ob_fills_the_blanks_with_the_schedules_times(): void
     {
         $this->actingAs(User::factory()->create());

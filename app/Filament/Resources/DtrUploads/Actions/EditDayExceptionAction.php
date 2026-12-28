@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\DtrUploads\Actions;
 
+use App\Enums\ExceptionType;
 use App\Filament\Resources\DayExceptions\Schemas\DayExceptionForm;
 use App\Models\DayException;
 use App\Models\DtrUpload;
@@ -114,6 +115,7 @@ class EditDayExceptionAction extends Action
     /** "Change or remove the official business, Oct 5–6, 2026": which entry the bare "Edit" opens. */
     private static function description(?DayException $exception): ?string
     {
-        return $exception === null ? null : 'Change or remove the '.Str::lower($exception->type->getLabel()).', '.$exception->dates();
+        // "the CTO" keeps its capitals.
+        return $exception === null ? null : 'Change or remove the '.($exception->type === ExceptionType::Cto ? 'CTO' : Str::lower($exception->type->getLabel())).', '.$exception->dates();
     }
 }

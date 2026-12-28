@@ -199,12 +199,13 @@ class DtrUploadInfolist
                     // HR erased a time the device printed that nobody tapped (HR, 2026-12-28).
                     'erased' => $tap !== null && $tap->time === null,
                     'fillable' => in_array($slot, $result->fillable ?? [], true),
-                    // On an OB, travel order or gate pass, a blank shows the schedule's time, tagged OB, TO or GP.
+                    // On an OB, travel order, gate pass or CTO, a blank shows the schedule's time, tagged OB, TO, GP or CTO.
                     'away' => $away === null ? null : [
                         'time' => self::clock($away['time']),
                         'tag' => match ($away['status']) {
                             AttendanceStatus::TravelOrder => 'TO',
                             AttendanceStatus::GatePass => 'GP',
+                            AttendanceStatus::Cto => 'CTO',
                             default => 'OB',
                         },
                         'label' => $away['status']->getLabel(),

@@ -443,11 +443,11 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
   "Official business: Oct 5–6, 2026", the same form filled in, with **Save**
   and an outlined red **Remove**. Leave filed as an application is not listed:
   it is changed on the leave screens.
-- **On an OB, travel order or gate pass** a blank of the covered day or half
-  shows the schedule's time with an "OB", "TO" or "GP" tag, as the paper form
+- **On an OB, travel order, gate pass or CTO** a blank of the covered day or half
+  shows the schedule's time with an "OB", "TO", "GP" or "CTO" tag, as the paper form
   does; it is shown, not stored, so removing the entry removes the times. Leave
-  shows none. (A gate pass showed none until HR asked, 2026-11-23.)
-- **Legend** under the grid for + Add, + OB/Leave, Edit, HR, OB, TO and GP,
+  shows none. (A gate pass showed none until HR asked, 2026-11-23; CTO added 2026-12-28.)
+- **Legend** under the grid for + Add, + OB/Leave, Edit, HR, OB, TO, GP and CTO,
   and the grey rows.
 - **Fill-in modal:** "Fill in Fri, Oct 2", the date's four slots in a row
   (printed times as read-only text marked Printed, the blanks and HR's times as
@@ -469,7 +469,10 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
 
 - `x-filament::badge`, coloured by the enum's `getColor()`, always with its word.
 - Report notes ("No DTR uploaded", "10+ lates") are `warning` badges, and so is
-  a month's count of ten or more lates. **Habitual** is `danger`.
+  a month's count of ten or more lates. **Habitual** is `danger`. On the Monthly
+  Summary a month with any DTR not final leads its notes with a grey **Not final**
+  badge with the open lock, as DTR Uploads marks it (HR, 2026-12-28); the Excel's
+  Notes start "Not final" too.
 - Filament truncates a badge, so a squeezed column cuts it ("1…"). Where that
   happens, show it whole (`.dtr-record-days`, `.dtr-tardiness` in `dtr.css`).
 - Habitual Tardiness puts each month's undertime count (**UT**) beside its lates,

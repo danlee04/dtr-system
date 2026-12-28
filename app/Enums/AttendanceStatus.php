@@ -7,14 +7,15 @@ use Filament\Support\Contracts\HasLabel;
 
 /**
  * What a date on an uploaded DTR comes to. The days that are not work days
- * keep DayKind's values, and an entry HR excuses (an OB, a travel order, leave
- * or a gate pass) keeps ExceptionType's, so either maps across by value.
+ * keep DayKind's values, and an entry HR excuses (an OB, a travel order, leave,
+ * a CTO or a gate pass) keeps ExceptionType's, so either maps across by value.
  */
 enum AttendanceStatus: string implements HasColor, HasLabel
 {
     case Present = 'present';
     case Absent = 'absent';
     case Leave = 'leave';
+    case Cto = 'cto';
     case OfficialBusiness = 'official_business';
     case TravelOrder = 'travel_order';
     case GatePass = 'gate_pass';
@@ -33,6 +34,7 @@ enum AttendanceStatus: string implements HasColor, HasLabel
             self::Present => 'Present',
             self::Absent => 'Absent',
             self::Leave => 'Leave',
+            self::Cto => 'CTO',
             self::OfficialBusiness => 'Official business',
             self::TravelOrder => 'Travel order',
             self::GatePass => 'Gate pass',
@@ -52,7 +54,7 @@ enum AttendanceStatus: string implements HasColor, HasLabel
         return match ($this) {
             self::Present => 'success',
             self::Absent => 'danger',
-            self::Leave, self::OfficialBusiness, self::TravelOrder, self::GatePass => 'info',
+            self::Leave, self::Cto, self::OfficialBusiness, self::TravelOrder, self::GatePass => 'info',
             self::NoSchedule, self::NotComputed => 'warning',
             default => 'gray',
         };

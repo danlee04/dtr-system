@@ -67,7 +67,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($rows as ['employee' => $employee, 'dtr' => $dtr, 'notes' => $notes, 'withoutPay' => $withoutPay])
+                        @foreach ($rows as ['employee' => $employee, 'dtr' => $dtr, 'final' => $final, 'notes' => $notes, 'withoutPay' => $withoutPay])
                             <tr wire:key="summary-{{ $employee->id }}" @class(['is-muted' => $dtr === null])>
                                 <th scope="row" class="dtr-grid-name">
                                     {{ $employee->full_name }}
@@ -98,6 +98,10 @@
                                 </td>
                                 <td class="dtr-grid-divider">
                                     <div class="dtr-grid-badges">
+                                        {{-- Its figures can still change (HR, 2026-12-28); as on DTR Uploads. --}}
+                                        @if ($final === false)
+                                            <x-filament::badge color="gray" :icon="\Filament\Support\Icons\Heroicon::OutlinedLockOpen">Not final</x-filament::badge>
+                                        @endif
                                         @foreach ($notes as $note)
                                             <x-filament::badge color="warning">{{ $note }}</x-filament::badge>
                                         @endforeach
