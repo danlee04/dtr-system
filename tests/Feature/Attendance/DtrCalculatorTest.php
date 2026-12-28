@@ -378,6 +378,30 @@ class DtrCalculatorTest extends TestCase
         $this->assertSame([], $day->missing);
     }
 
+    public function test_a_duty_with_no_time_out_costs_the_whole_shift(): void
+    {
+        $day = $this->compute($this->doctor(['2026-10-05' => '16H']), [
+            '2026-10-05' => ['pm_arrival' => '15:55'],
+        ])->days['2026-10-05'];
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 16 * 60, 1], $this->figures($day));
+    }
+
+    public function test_a_duty_on_the_last_day_waits_for_the_next_months_dtr(): void
+    {
+        // Its time out is on November 1, so not missing until November's DTR is in (HR, 2026-12-28).
+        $employee = $this->doctor(['2026-10-31' => '16H']);
+        $taps = ['2026-10-31' => ['pm_arrival' => '15:55']];
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($this->compute($employee, $taps)->days['2026-10-31']));
+
+        // November's DTR in, with nothing on November 1: missing after all.
+        DtrUpload::factory()->for($employee)->create(['period_start' => '2026-11-01', 'period_end' => '2026-11-30'])
+            ->days()->create(['date' => '2026-11-02', 'am_arrival' => '08:00']);
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 16 * 60, 1], $this->figures($this->compute($employee, $taps)->days['2026-10-31']));
+    }
+
     public function test_a_24_hour_duty_with_no_tap_is_three_days_absent(): void
     {
         // All 24 hours (HR, 2026-11-24).
@@ -699,14 +723,27 @@ class DtrCalculatorTest extends TestCase
         $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($this->compute($employee, $taps)->days['2026-10-05']));
     }
 
-    public function test_other_missing_taps_still_cost_nothing(): void
+    public function test_no_time_out_costs_the_afternoon_until_hr_fills_it(): void
     {
-        // In at 8:00 and out at 5:00 with no lunch taps, and an afternoon with no time out: listed, not charged.
-        $days = $this->compute($this->regular(), [
-            '2026-10-06' => ['am_arrival' => '08:00', 'pm_departure' => '17:00'],
-            '2026-10-07' => self::taps('08:00', null),
-        ])->days;
+        $employee = $this->regular();
+        $taps = ['2026-10-07' => self::taps('08:00', null)];
 
-        $this->assertSame([0, 0], [$days['2026-10-06']->undertime, $days['2026-10-07']->undertime]);
+        // As the missing time in costs the morning (HR, 2026-12-28).
+        $day = $this->compute($employee, $taps)->days['2026-10-07'];
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 240, 1], $this->figures($day));
+        $this->assertContains('time out', $day->missing);
+
+        $this->hrFills($employee, '2026-10-07', DtrSlot::PmDeparture, '17:00');
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($this->compute($employee, $taps)->days['2026-10-07']));
+    }
+
+    public function test_missing_lunch_taps_still_cost_nothing(): void
+    {
+        // In at 8:00 and out at 5:00 with no lunch taps: listed, not charged.
+        $day = $this->compute($this->regular(), [
+            '2026-10-06' => ['am_arrival' => '08:00', 'pm_departure' => '17:00'],
+        ])->days['2026-10-06'];
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($day));
     }
 }

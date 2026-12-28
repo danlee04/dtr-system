@@ -31,7 +31,9 @@ use Illuminate\Support\Collection as SupportCollection;
  *
  * HR's rule for now: a day with any tap is a day at work. A missing tap is
  * listed for HR to look at and costs nothing, except a missing time in, which
- * is undertime for the first half until HR fills it (HR, 2026-11-20); late is
+ * is undertime for the first half until HR fills it (HR, 2026-11-20), and a
+ * missing time out, the last half's (HR, 2026-12-28); a duty's time out on the
+ * next month's DTR is not missing until that DTR is uploaded. Late is
  * read from the arrivals there are, and undertime from the departures. A half of the day with no
  * tap at all, while the other half has one, is undertime for all its hours
  * (HR, 2026-11-18). A work day with no tap at all, and no leave filed, is
@@ -110,7 +112,7 @@ final class DtrCalculator
      * theirs.
      *
      * @param  Collection<int, DtrUpload>  $uploads  computed ones, with their employee
-     * @return array{roster: SupportCollection<int, SupportCollection<int, RosterEntry>>, assignments: SupportCollection<int, SupportCollection<int, ScheduleAssignment>>, holidays: Collection<int, Holiday>, covers: SupportCollection<int, SupportCollection<int, array{0: LeaveApplication|DayException, 1: AttendanceStatus}>>, taps: SupportCollection<int, SupportCollection<int, ManualTap>>, nextRows: SupportCollection<string, DtrDay>}
+     * @return array{roster: SupportCollection<int, SupportCollection<int, RosterEntry>>, assignments: SupportCollection<int, SupportCollection<int, ScheduleAssignment>>, holidays: Collection<int, Holiday>, covers: SupportCollection<int, SupportCollection<int, array{0: LeaveApplication|DayException, 1: AttendanceStatus}>>, taps: SupportCollection<int, SupportCollection<int, ManualTap>>, nextRows: SupportCollection<string, DtrDay>, nextUploads: Collection<int, DtrUpload>}
      */
     private function inputs(Collection $uploads): array
     {
@@ -169,10 +171,16 @@ final class DtrCalculator
                 ->with('dtrUpload:id,employee_id')
                 ->get()
                 ->keyBy(fn (DtrDay $row): string => "{$row->dtrUpload->employee_id} {$row->date->toDateString()}"),
+            // Whether that DTR is in at all: one with no row for the date still has the time out missing.
+            'nextUploads' => DtrUpload::query()
+                ->whereIn('employee_id', $employeeIds)
+                ->whereDate('period_start', '<=', $after)
+                ->whereDate('period_end', '>=', $nextDates->min())
+                ->get(['id', 'employee_id', 'period_start', 'period_end']),
         ];
     }
 
-    /** @param  array{roster: SupportCollection<int, SupportCollection<int, RosterEntry>>, assignments: SupportCollection<int, SupportCollection<int, ScheduleAssignment>>, holidays: Collection<int, Holiday>, covers: SupportCollection<int, SupportCollection<int, array{0: LeaveApplication|DayException, 1: AttendanceStatus}>>, taps: SupportCollection<int, SupportCollection<int, ManualTap>>, nextRows: SupportCollection<string, DtrDay>}  $inputs */
+    /** @param  array{roster: SupportCollection<int, SupportCollection<int, RosterEntry>>, assignments: SupportCollection<int, SupportCollection<int, ScheduleAssignment>>, holidays: Collection<int, Holiday>, covers: SupportCollection<int, SupportCollection<int, array{0: LeaveApplication|DayException, 1: AttendanceStatus}>>, taps: SupportCollection<int, SupportCollection<int, ManualTap>>, nextRows: SupportCollection<string, DtrDay>, nextUploads: Collection<int, DtrUpload>}  $inputs */
     private function computeWith(DtrUpload $upload, array $inputs): ComputedDtr
     {
         $employee = $upload->employee;
@@ -181,6 +189,8 @@ final class DtrCalculator
         $rows = $upload->days->keyBy(fn (DtrDay $day): string => $day->date->toDateString());
         $after = $to->addDay();
         $rows->put($after->toDateString(), $inputs['nextRows']->get("{$employee->id} {$after->toDateString()}"));
+        $nextUploaded = $inputs['nextUploads']->contains(fn (DtrUpload $next): bool => $next->employee_id === $employee->id
+            && $next->period_start->lte($after) && $next->period_end->gte($after));
 
         $covers = $inputs['covers']->get($employee->id) ?? new SupportCollection;
 
@@ -222,6 +232,7 @@ final class DtrCalculator
                 self::columns($rows->get($next), $filled->get($next)),
                 continuesFrom: $this->runsOn($resolvedDays[$previous] ?? null, $resolved),
                 continuesInto: $this->runsOn($resolved, $resolvedDays[$next] ?? null),
+                nextAwaited: $date === $last && ! $nextUploaded,
             );
         }
 
@@ -254,8 +265,9 @@ final class DtrCalculator
      * @param  array<string, ?string>  $nextColumns  the next date's, where an overnight shift's time out is printed
      * @param  bool  $continuesFrom  the day before was a duty that ran on into this one's start, so its time in needs no tap
      * @param  bool  $continuesInto  this duty runs on into the next day's, so its time out needs no tap
+     * @param  bool  $nextAwaited  the next date's DTR is not uploaded yet, so an overnight time out is not known
      */
-    private function day(Employee $employee, CarbonImmutable $date, ResolvedDay $resolved, array $columns, SupportCollection $covers, ?int $suspendedAt, array $nextColumns = [], bool $continuesFrom = false, bool $continuesInto = false): ComputedDay
+    private function day(Employee $employee, CarbonImmutable $date, ResolvedDay $resolved, array $columns, SupportCollection $covers, ?int $suspendedAt, array $nextColumns = [], bool $continuesFrom = false, bool $continuesInto = false, bool $nextAwaited = false): ComputedDay
     {
         if ($resolved->kind !== DayKind::WorkDay) {
             return new ComputedDay(AttendanceStatus::from($resolved->kind->value));
@@ -357,8 +369,11 @@ final class DtrCalculator
             [$arrivedSlot, $leftSlot] = self::SLOTS[$scheduledHalves][$index];
 
             // A half with no tap at all, while the other has one, is undertime for all its hours (HR, 2026-11-18);
-            // so is the first half with no time in, until HR fills it: undertime, not late, since a missing tap is no proof of a late arrival (HR, 2026-11-20).
-            if (($arrived === null && $left === null) || ($index === 0 && $arrived === null)) {
+            // so is the first half with no time in, until HR fills it: undertime, not late, since a missing tap is no proof of a late arrival (HR, 2026-11-20);
+            // and the last half with no time out, unless that is on the next month's DTR, not uploaded yet (HR, 2026-12-28).
+            if (($arrived === null && $left === null)
+                || ($index === 0 && $arrived === null)
+                || ($index === $scheduledHalves - 1 && $left === null && ! ($overnight && $nextAwaited))) {
                 $undertime += $half['out'] - $half['in'];
                 $undertimeCount++;
             }
