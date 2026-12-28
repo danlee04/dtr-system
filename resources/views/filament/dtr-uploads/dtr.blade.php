@@ -93,6 +93,8 @@
                                 @php($trigger = $fill && ($cell['printed'] !== null || $cell['filled'] !== null || $cell['fillable'] || $cell['away'] === null) ? $fill(['date' => $row['date'], 'slot' => $slot->value]) : null)
                                 @if ($trigger?->isVisible())
                                     {{ $trigger }}
+                                @elseif ($cell['erased'])
+                                    <span class="dtr-grid-hr" title="Printed {{ $cell['printed'] }}, erased by HR"><s class="dtr-grid-time">{{ $cell['printed'] }}</s> <span class="dtr-grid-hr-tag">HR</span></span>
                                 @elseif ($cell['filled'] !== null)
                                     <span class="dtr-grid-hr" @if ($cell['printed'] !== null) title="Printed {{ $cell['printed'] }}" @endif><span class="dtr-grid-time">{{ $cell['filled'] }}</span> <span class="dtr-grid-hr-tag">HR</span></span>
                                 @elseif ($cell['printed'] === null && $cell['away'] !== null)

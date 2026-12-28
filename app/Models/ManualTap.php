@@ -16,7 +16,9 @@ use Spatie\Activitylog\Support\LogOptions;
  * A time HR copied into a slot from the paper the employee wrote on and the
  * supervisor signed: into a blank, or over a time the device got wrong. It
  * belongs to the employee and the date, not to an upload, so it outlives a
- * reprint of the month. It wins over the time the DTR prints in the slot.
+ * reprint of the month. It wins over the time the DTR prints in the slot;
+ * with no time, it erases a time the device printed that nobody tapped
+ * (HR, 2026-12-28).
  */
 #[Fillable(['employee_id', 'date', 'slot', 'time', 'reason', 'remarks', 'filled_by_user_id'])]
 class ManualTap extends Model

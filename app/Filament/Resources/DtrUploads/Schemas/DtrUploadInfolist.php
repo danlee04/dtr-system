@@ -193,6 +193,8 @@ class DtrUploadInfolist
                 $slots[$slot->value] = [
                     'printed' => self::clock($day?->{$slot->value}),
                     'filled' => self::clock($tap?->time),
+                    // HR erased a time the device printed that nobody tapped (HR, 2026-12-28).
+                    'erased' => $tap !== null && $tap->time === null,
                     'fillable' => in_array($slot, $result->fillable ?? [], true),
                     // On an OB, travel order or gate pass, a blank shows the schedule's time, tagged OB, TO or GP.
                     'away' => $away === null ? null : [

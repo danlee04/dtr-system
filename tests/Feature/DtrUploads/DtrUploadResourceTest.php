@@ -522,16 +522,28 @@ class DtrUploadResourceTest extends TestCase
         $this->assertSame([DtrSlot::AmArrival, '08:00:00', ManualTapReason::DeviceError], [$tap->slot, $tap->time, $tap->reason]);
     }
 
-    public function test_a_printed_time_can_be_corrected_but_not_left_blank(): void
+    public function test_hr_erases_a_time_the_device_printed_wrong(): void
     {
+        // A tap the device printed that nobody made (HR, 2026-12-28).
         $this->actingAs(User::factory()->create());
         $upload = $this->uploadWithAWrongTimeIn();
 
         Livewire::test(ListDtrUploads::class)
             ->callAction($this->fillIn($upload, '2026-10-14', DtrSlot::AmArrival), data: ['am_arrival' => null])
-            ->assertHasFormErrors(['am_arrival' => 'required']);
+            ->assertHasNoFormErrors()
+            ->assertNotified('1 time saved')
+            ->assertMountedActionModalSeeHtml('<s class="dtr-grid-time">12:15 PM</s>');
 
-        $this->assertDatabaseCount(ManualTap::class, 0);
+        $tap = ManualTap::sole();
+        $this->assertSame([DtrSlot::AmArrival, null, ManualTapReason::DeviceError], [$tap->slot, $tap->time, $tap->reason]);
+
+        // Read as a blank: not 255 minutes late, but the morning has no time in.
+        $day = $upload->fresh()->computed()->days['2026-10-14'];
+        $this->assertSame([0, 240], [$day->late, $day->undertime]);
+
+        Livewire::test(ListDtrUploads::class)
+            ->mountAction($this->fillIn($upload, '2026-10-14', DtrSlot::AmArrival))
+            ->assertActionDataSet(['am_arrival' => null, 'pm_departure' => '17:01']);
     }
 
     public function test_typing_the_printed_time_back_removes_hrs(): void

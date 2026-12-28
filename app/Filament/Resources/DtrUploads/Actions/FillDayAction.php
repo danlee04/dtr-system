@@ -31,8 +31,8 @@ use Illuminate\Support\HtmlString;
  * supervisor signed. It opens from a blank ("+ Add"), a printed time or a
  * time HR filled, over the DTR's view, and shows that date's four slots. A
  * printed time can be corrected when the device got it wrong (HR,
- * 2026-11-18), but not removed; any blank can be typed in, as the device
- * can print a tap in the wrong column (HR, 2026-12-28).
+ * 2026-11-18), or erased when nobody tapped it; any blank can be typed in,
+ * as the device can print a tap in the wrong column (HR, 2026-12-28).
  *
  * The date and slot come from the browser, so every step works the date out
  * again from the DTR on the server and acts on nothing else.
@@ -54,16 +54,18 @@ class FillDayAction extends Action
             ->label(function (DtrUpload $record, array $arguments): string|Htmlable {
                 $tap = self::filledTap($record, $arguments);
 
-                // Both parts are built here; neither is text anyone typed.
-                return $tap === null
-                    ? DtrUploadInfolist::clock(self::printedTime($record, $arguments)) ?? 'Add'
-                    : new HtmlString('<span class="dtr-grid-time">'.e(DtrUploadInfolist::clock($tap->time)).'</span> <span class="dtr-grid-hr-tag">HR</span>');
+                // Both parts are built here; neither is text anyone typed. An erased time shows the printed one struck out.
+                return match (true) {
+                    $tap === null => DtrUploadInfolist::clock(self::printedTime($record, $arguments)) ?? 'Add',
+                    $tap->time === null => new HtmlString('<s class="dtr-grid-time">'.e(DtrUploadInfolist::clock(self::printedTime($record, $arguments))).'</s> <span class="dtr-grid-hr-tag">HR</span>'),
+                    default => new HtmlString('<span class="dtr-grid-time">'.e(DtrUploadInfolist::clock($tap->time)).'</span> <span class="dtr-grid-hr-tag">HR</span>'),
+                };
             })
             ->icon(fn (DtrUpload $record, array $arguments): ?Heroicon => self::filledTap($record, $arguments) === null && self::printedTime($record, $arguments) === null ? Heroicon::Plus : null)
             // A blank the computation does not ask for is a bare "+", so the grid stays quiet.
             ->hiddenLabel(fn (DtrUpload $record, array $arguments): bool => self::isSpareBlank($record, $arguments))
             ->tooltip(fn (DtrUpload $record, array $arguments): ?string => match (true) {
-                ($tap = self::filledTap($record, $arguments)) !== null => (($printed = self::printedTime($record, $arguments)) !== null ? 'Printed '.DtrUploadInfolist::clock($printed).' · ' : '')
+                ($tap = self::filledTap($record, $arguments)) !== null => (($printed = self::printedTime($record, $arguments)) !== null ? 'Printed '.DtrUploadInfolist::clock($printed).($tap->time === null ? ', erased' : '').' · ' : '')
                     ."{$tap->reason->getLabel()} · ".($tap->filledBy->name ?? 'HR').", {$tap->updated_at->format('M j')}",
                 self::isSpareBlank($record, $arguments) => 'Add a time',
                 default => null,
@@ -100,13 +102,19 @@ class FillDayAction extends Action
                     return;
                 }
 
+                /** @var array<string, array{0: ?string}|null> $entered slot => [the HR time, null when erased], or null for no HR time */
                 $entered = [];
 
                 foreach ($day['editable'] as $slot) {
                     $time = filled($data[$slot->value] ?? null) ? substr($data[$slot->value], 0, 5).':00' : null;
                     $printed = $day['row']?->{$slot->value};
-                    // A printed time left as it is, or typed back, needs no HR time.
-                    $entered[$slot->value] = $printed !== null && $time === substr($printed, 0, 5).':00' ? null : $time;
+                    $entered[$slot->value] = match (true) {
+                        // A printed time left as it is, or typed back, needs no HR time.
+                        $printed !== null && $time === substr($printed, 0, 5).':00' => null,
+                        // A printed time cleared is erased (HR, 2026-12-28); a blank left blank is nothing.
+                        $printed !== null || $time !== null => [$time],
+                        default => null,
+                    };
                 }
 
                 if (array_filter($entered) === [] && $day['filled']->isEmpty()) {
@@ -123,15 +131,15 @@ class FillDayAction extends Action
 
                 // shortcut: two people saving the same blank at once can hit the unique key; lock the row if HR ever works one DTR from two desks.
                 DB::transaction(function () use ($entered, $day, $values, $record): void {
-                    foreach ($entered as $slot => $time) {
+                    foreach ($entered as $slot => $wanted) {
                         $tap = $day['filled']->get($slot);
 
-                        if ($time === null) {
+                        if ($wanted === null) {
                             $tap?->delete();
                         } elseif ($tap !== null) {
-                            $tap->update(['time' => $time, ...$values]);
+                            $tap->update(['time' => $wanted[0], ...$values]);
                         } else {
-                            ManualTap::create(['employee_id' => $record->employee_id, 'date' => $day['date']->toDateString(), 'slot' => $slot, 'time' => $time, ...$values]);
+                            ManualTap::create(['employee_id' => $record->employee_id, 'date' => $day['date']->toDateString(), 'slot' => $slot, 'time' => $wanted[0], ...$values]);
                         }
                     }
                 });
@@ -254,7 +262,9 @@ class FillDayAction extends Action
         $times = [];
 
         foreach ($day['editable'] as $slot) {
-            $time = $day['filled']->get($slot->value)?->time ?? $day['row']?->{$slot->value};
+            // HR's time wins, an erased one too.
+            $tap = $day['filled']->get($slot->value);
+            $time = $tap !== null ? $tap->time : $day['row']?->{$slot->value};
 
             if ($time !== null) {
                 $times[$slot->value] = substr($time, 0, 5);
@@ -294,11 +304,10 @@ class FillDayAction extends Action
                     ->afterLabel(null)
                     ->seconds(false)
                     ->autofocus($slot === $focus)
-                        // A printed time can be corrected, not removed.
-                    ->required(($printed = $day['row']?->{$slot->value}) !== null)
-                        // Where the time came from, beside the label, not on a line of its own.
+                    // Where the time came from, beside the label, not on a line of its own. None is required:
+                    // a printed time can be erased too, when nobody tapped it (HR, 2026-12-28).
                     ->hint(match (true) {
-                        $printed !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
+                        ($printed = $day['row']?->{$slot->value}) !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
                         $printed !== null => 'Printed',
                         $day['filled']->has($slot->value) => 'By HR',
                         default => null,

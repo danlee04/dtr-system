@@ -425,7 +425,9 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
   ("Add P.M. departure, Fri, Oct 2"). A printed time is a `.dtr-grid-printed`
   link ("Change A.M. arrival, Wed, Oct 14") for a time the device got wrong;
   once corrected it shows HR's time and tag, and the tooltip names the printed
-  time. Any other blank is a bare grey "+" (`.dtr-grid-spare`, tooltip "Add a
+  time. Cleared in the form, a printed time is erased (a tap nobody made, HR
+  2026-12-28): it shows struck out (`<s>`) with the HR tag, its tooltip
+  "Printed 12:15 PM, erased · …", and the day reads it as a blank. Any other blank is a bare grey "+" (`.dtr-grid-spare`, tooltip "Add a
   time", the same `aria-label`), as the device can print a tap in the wrong
   column (HR, 2026-12-28); a blank showing an OB's or leave's time is not.
 - **+ OB/Leave** beside the status of a day with a part that has no tap (absent,

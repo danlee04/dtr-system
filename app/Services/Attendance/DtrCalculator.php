@@ -240,7 +240,7 @@ final class DtrCalculator
     }
 
     /**
-     * Each time column of the date: as HR filled or corrected it, or else as printed.
+     * Each time column of the date: as HR filled, corrected or erased it, or else as printed.
      *
      * @param  ?SupportCollection<int, ManualTap>  $filled
      * @return array<string, ?string> slot => "08:14" or "08:14:00"
@@ -250,7 +250,8 @@ final class DtrCalculator
         $columns = [];
 
         foreach (DtrSlot::cases() as $slot) {
-            $columns[$slot->value] = $filled?->firstWhere('slot', $slot)?->time ?? $row?->{$slot->value};
+            $tap = $filled?->firstWhere('slot', $slot);
+            $columns[$slot->value] = $tap !== null ? $tap->time : $row?->{$slot->value};
         }
 
         // Read only for a 24-hour duty's time in, which came printed there once (HR, 2026-11-24).
