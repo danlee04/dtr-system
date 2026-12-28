@@ -1987,6 +1987,24 @@
         color: inherit;
     }
 
+    /* A blank the computation does not ask for, which HR may still fill (HR, 2026-12-28): a bare grey "+", darker under the pointer. */
+    .dtr-grid-spare {
+        padding: 0.125rem 0.25rem;
+        border-radius: var(--radius-md);
+        color: var(--grid-muted);
+    }
+
+    .dtr-grid-spare > .fi-icon {
+        width: 0.875rem;
+        height: 0.875rem;
+        color: inherit;
+    }
+
+    .dtr-grid-spare:hover {
+        color: inherit;
+        background-color: var(--grid-line);
+    }
+
     /*
      * "+ OB/TO" beside a day's badge: the same dashed box as "+ Add", in the blue of
      * the OB and travel order badges, with dark text on its tint (about 6:1).

@@ -89,7 +89,8 @@
                         @foreach (DtrSlot::cases() as $slot)
                             @php($cell = $row['slots'][$slot->value])
                             <td class="dtr-record-time">
-                                @php($trigger = $fill && ($cell['printed'] !== null || $cell['filled'] !== null || $cell['fillable']) ? $fill(['date' => $row['date'], 'slot' => $slot->value]) : null)
+                                {{-- Every cell but a blank showing an OB's or leave's time: the device can print a tap in the wrong column (HR, 2026-12-28). --}}
+                                @php($trigger = $fill && ($cell['printed'] !== null || $cell['filled'] !== null || $cell['fillable'] || $cell['away'] === null) ? $fill(['date' => $row['date'], 'slot' => $slot->value]) : null)
                                 @if ($trigger?->isVisible())
                                     {{ $trigger }}
                                 @elseif ($cell['filled'] !== null)

@@ -548,15 +548,32 @@ class DtrUploadResourceTest extends TestCase
         $this->assertModelMissing($tap);
     }
 
-    public function test_dates_outside_the_dtr_or_with_nothing_to_fill_cannot_be_opened(): void
+    public function test_dates_outside_the_dtr_cannot_be_opened(): void
     {
         $this->actingAs(User::factory()->create());
         $upload = $this->uploadWithoutTimeOut();
 
-        // A hidden action cannot be mounted or called, even by a crafted request. November is not on this DTR, and October 3 is a Saturday.
-        foreach (['2026-11-02', '2026-10-03', 'not a date'] as $date) {
+        // A hidden action cannot be mounted or called, even by a crafted request. November is not on this DTR.
+        foreach (['2026-11-02', 'not a date'] as $date) {
             Livewire::test(ListDtrUploads::class)->assertActionHidden($this->fillIn($upload, $date));
         }
+    }
+
+    public function test_hr_adds_a_time_into_a_blank_the_computation_does_not_ask_for(): void
+    {
+        // The device can print a tap in the wrong column, so any blank takes a time (HR, 2026-12-28); October 3 is a Saturday.
+        $this->actingAs(User::factory()->create());
+        $upload = $this->uploadWithoutTimeOut();
+
+        Livewire::test(ListDtrUploads::class)
+            ->mountAction(TestAction::make('view')->table($upload))
+            ->assertMountedActionModalSee('Add A.M. arrival, Sat, Oct 3');
+
+        Livewire::test(ListDtrUploads::class)
+            ->callAction($this->fillIn($upload, '2026-10-03', DtrSlot::AmArrival), data: ['am_arrival' => '08:00', 'reason' => ManualTapReason::ForgotToTap->value])
+            ->assertHasNoFormErrors();
+
+        $this->assertSame('08:00:00', ManualTap::sole()->time);
     }
 
     public function test_a_fill_in_left_open_while_the_month_is_reprinted_saves_nothing(): void

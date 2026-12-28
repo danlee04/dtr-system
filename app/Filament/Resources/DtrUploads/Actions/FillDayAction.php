@@ -14,7 +14,6 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
-use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -32,8 +31,8 @@ use Illuminate\Support\HtmlString;
  * supervisor signed. It opens from a blank ("+ Add"), a printed time or a
  * time HR filled, over the DTR's view, and shows that date's four slots. A
  * printed time can be corrected when the device got it wrong (HR,
- * 2026-11-18), but not removed; of the blanks, only those the computation
- * needs, or the times HR filled before, can be typed in.
+ * 2026-11-18), but not removed; any blank can be typed in, as the device
+ * can print a tap in the wrong column (HR, 2026-12-28).
  *
  * The date and slot come from the browser, so every step works the date out
  * again from the DTR on the server and acts on nothing else.
@@ -61,10 +60,14 @@ class FillDayAction extends Action
                     : new HtmlString('<span class="dtr-grid-time">'.e(DtrUploadInfolist::clock($tap->time)).'</span> <span class="dtr-grid-hr-tag">HR</span>');
             })
             ->icon(fn (DtrUpload $record, array $arguments): ?Heroicon => self::filledTap($record, $arguments) === null && self::printedTime($record, $arguments) === null ? Heroicon::Plus : null)
-            ->tooltip(fn (DtrUpload $record, array $arguments): ?string => ($tap = self::filledTap($record, $arguments))
-                ? (($printed = self::printedTime($record, $arguments)) !== null ? 'Printed '.DtrUploadInfolist::clock($printed).' · ' : '')
-                    ."{$tap->reason->getLabel()} · ".($tap->filledBy->name ?? 'HR').", {$tap->updated_at->format('M j')}"
-                : null)
+            // A blank the computation does not ask for is a bare "+", so the grid stays quiet.
+            ->hiddenLabel(fn (DtrUpload $record, array $arguments): bool => self::isSpareBlank($record, $arguments))
+            ->tooltip(fn (DtrUpload $record, array $arguments): ?string => match (true) {
+                ($tap = self::filledTap($record, $arguments)) !== null => (($printed = self::printedTime($record, $arguments)) !== null ? 'Printed '.DtrUploadInfolist::clock($printed).' · ' : '')
+                    ."{$tap->reason->getLabel()} · ".($tap->filledBy->name ?? 'HR').", {$tap->updated_at->format('M j')}",
+                self::isSpareBlank($record, $arguments) => 'Add a time',
+                default => null,
+            })
             ->extraAttributes(fn (DtrUpload $record, array $arguments): array => self::triggerAttributes($record, $arguments))
             ->authorize('update')
             ->visible(fn (DtrUpload $record, array $arguments): bool => self::day($record, $arguments) !== null)
@@ -144,12 +147,11 @@ class FillDayAction extends Action
     }
 
     /**
-     * The date asked for, if it is on this DTR and has something HR may fill
-     * or change: the times printed, the blanks the computation lists, and the
-     * times HR filled.
+     * The date asked for, if it is on this DTR: its four slots, the printed
+     * times, the times HR filled, and the blanks the computation asks for.
      *
      * @param  array<string, mixed>  $arguments
-     * @return array{date: CarbonImmutable, row: ?DtrDay, filled: Collection<string, ManualTap>, editable: list<DtrSlot>, schedule: array<string, string>}|null
+     * @return array{date: CarbonImmutable, row: ?DtrDay, filled: Collection<string, ManualTap>, editable: list<DtrSlot>, needed: list<DtrSlot>, schedule: array<string, string>}|null
      */
     public static function day(DtrUpload $record, array $arguments): ?array
     {
@@ -164,12 +166,24 @@ class FillDayAction extends Action
         $filled = (new Collection(DtrSlot::cases()))
             ->mapWithKeys(fn (DtrSlot $slot): array => [$slot->value => $record->filledTimes()->get("{$value} {$slot->value}")])
             ->filter();
-        $editable = array_values(array_filter(
-            DtrSlot::cases(),
-            fn (DtrSlot $slot): bool => $row?->{$slot->value} !== null || in_array($slot, $result->fillable, true) || $filled->has($slot->value),
-        ));
 
-        return $editable === [] ? null : ['date' => $date, 'row' => $row, 'filled' => $filled, 'editable' => $editable, 'schedule' => $result->scheduleTimes];
+        return ['date' => $date, 'row' => $row, 'filled' => $filled, 'editable' => DtrSlot::cases(), 'needed' => $result->fillable, 'schedule' => $result->scheduleTimes];
+    }
+
+    /**
+     * A blank, neither printed nor filled, that the computation does not ask for.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private static function isSpareBlank(DtrUpload $record, array $arguments): bool
+    {
+        $day = self::day($record, $arguments);
+        $slot = DtrSlot::tryFrom((string) ($arguments['slot'] ?? ''));
+
+        return $day !== null && $slot !== null
+            && $day['row']?->{$slot->value} === null
+            && ! $day['filled']->has($slot->value)
+            && ! in_array($slot, $day['needed'], true);
     }
 
     /** @param  array<string, mixed>  $arguments */
@@ -208,7 +222,8 @@ class FillDayAction extends Action
             'class' => match (true) {
                 $filled => 'dtr-grid-hr',
                 $printed => 'dtr-grid-printed',
-                default => 'dtr-grid-add',
+                in_array($slot, $day['needed'], true) => 'dtr-grid-add',
+                default => 'dtr-grid-spare',
             },
             'aria-label' => ($filled || $printed ? 'Change' : 'Add')." {$slot->getLabel()}, {$day['date']->format('D, M j')}",
         ];
@@ -273,28 +288,23 @@ class FillDayAction extends Action
 
         return [
             Grid::make(['default' => 2, 'sm' => 4])
-                ->schema(array_map(fn (DtrSlot $slot): TextEntry|TimePicker => match (true) {
-                    in_array($slot, $day['editable'], true) => TimePicker::make($slot->value)
-                        ->label($slot->getLabel())
+                ->schema(array_map(fn (DtrSlot $slot): TimePicker => TimePicker::make($slot->value)
+                    ->label($slot->getLabel())
                         // No "(optional)": none is needed on its own, but one of them is.
-                        ->afterLabel(null)
-                        ->seconds(false)
-                        ->autofocus($slot === $focus)
+                    ->afterLabel(null)
+                    ->seconds(false)
+                    ->autofocus($slot === $focus)
                         // A printed time can be corrected, not removed.
-                        ->required(($printed = $day['row']?->{$slot->value}) !== null)
+                    ->required(($printed = $day['row']?->{$slot->value}) !== null)
                         // Where the time came from, beside the label, not on a line of its own.
-                        ->hint(match (true) {
-                            $printed !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
-                            $printed !== null => 'Printed',
-                            $day['filled']->has($slot->value) => 'By HR',
-                            default => null,
-                        })
-                        ->rules([self::inOrder($slot, $day)]),
-                    // A blank the computation does not need.
-                    default => TextEntry::make("shown_{$slot->value}")
-                        ->label($slot->getLabel())
-                        ->state('—'),
-                }, DtrSlot::cases())),
+                    ->hint(match (true) {
+                        $printed !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
+                        $printed !== null => 'Printed',
+                        $day['filled']->has($slot->value) => 'By HR',
+                        default => null,
+                    })
+                    ->rules([self::inOrder($slot, $day)]),
+                    DtrSlot::cases())),
             Radio::make('reason')
                 ->options(ManualTapReason::class)
                 ->inline()

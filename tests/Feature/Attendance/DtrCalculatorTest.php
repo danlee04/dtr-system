@@ -436,6 +436,19 @@ class DtrCalculatorTest extends TestCase
         $this->assertSame(AttendanceStatus::DutyContinued, $days['2026-10-16']->status);
     }
 
+    public function test_a_4_pm_to_8_am_duty_runs_on_into_the_next_mornings_duty(): void
+    {
+        // As Fuentes, Nov 4 to 5: in 2:04 PM; no tap at 8:00 AM; out 4:27 PM from the 8-4 duty (HR, 2026-12-28).
+        $days = $this->compute($this->doctor(['2026-10-04' => '16H', '2026-10-05' => '8-4']), [
+            '2026-10-04' => ['pm_arrival' => '14:04'],
+            '2026-10-05' => ['pm_departure' => '16:27'],
+        ])->days;
+
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($days['2026-10-04']));
+        $this->assertSame([AttendanceStatus::Present, 0, 0, 0, 0], $this->figures($days['2026-10-05']));
+        $this->assertSame([[], []], [$days['2026-10-04']->missing, $days['2026-10-05']->missing]);
+    }
+
     public function test_a_missed_4_pm_to_8_am_duty_is_two_days_absent(): void
     {
         // The doctor has no fixed schedule, so without the duty Oct 13 would have none.
