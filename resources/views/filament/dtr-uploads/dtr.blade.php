@@ -7,26 +7,8 @@
     $editException = $getAction('editDayException');
 @endphp
 
-{{-- One DTR: whose it is, the month in cards, then every date as on the paper form. Everything printed here is escaped. --}}
+{{-- One DTR: the month in cards, then every date as on the paper form; the modal's or page's title says whose. Everything printed here is escaped. --}}
 <div class="dtr-grid dtr-record">
-    {{-- On My DTR the page's own heading says whose and when. --}}
-    @unless ($mine)
-        <div class="dtr-record-head">
-            @if ($upload->employee)
-                <x-filament::avatar :src="$upload->employee->avatarUrl()" alt="" size="lg" />
-            @endif
-            <div>
-                @if ($upload->employee)
-                    <p class="dtr-record-line">{{ $upload->employee->itemAndOffice() }}</p>
-                @endif
-                @if ($schedule)
-                    <p class="dtr-record-sub">{{ $schedule }}</p>
-                @endif
-                <p class="dtr-record-sub">{{ $printed }}</p>
-            </div>
-        </div>
-    @endunless
-
     @if ($notComputed)
         <p class="dtr-record-warning">{{ $notComputed }}</p>
     @else

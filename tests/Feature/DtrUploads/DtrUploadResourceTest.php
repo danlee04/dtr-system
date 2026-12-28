@@ -468,7 +468,9 @@ class DtrUploadResourceTest extends TestCase
 
         Livewire::test(ListDtrUploads::class)
             ->mountAction(TestAction::make('view')->table($upload))
-            ->assertMountedActionModalSee(['Blanks to fill', 'Add P.M. departure, Fri, Oct 2', '8:03 AM', 'HR']);
+            ->assertMountedActionModalSee(['Add P.M. departure, Fri, Oct 2', '8:03 AM', 'HR'])
+            // Neither a card counting the blanks nor a head saying whose DTR it is (HR, 2026-12-28): the modal's title says that.
+            ->assertMountedActionModalDontSee(['Blanks to fill', 'Printed as']);
     }
 
     public function test_saving_takes_at_least_one_time(): void
@@ -871,7 +873,7 @@ class DtrUploadResourceTest extends TestCase
         Livewire::test(ListDtrUploads::class)
             ->callAction([...$this->fillIn($upload, '2026-10-02'), TestAction::make('removeHrTimes')])
             ->assertNotified('HR times removed')
-            ->assertMountedActionModalSee('Blanks to fill');
+            ->assertMountedActionModalSee('Add P.M. departure, Fri, Oct 2');
 
         $this->assertModelMissing($tap);
     }
@@ -1056,17 +1058,6 @@ class DtrUploadResourceTest extends TestCase
             ->filterTable('not_final')
             ->assertCanSeeTableRecords([$open])
             ->assertCanNotSeeTableRecords([$final]);
-    }
-
-    public function test_a_flexitime_employees_dtr_says_flexi(): void
-    {
-        $this->actingAs(User::factory()->create());
-        $upload = $this->computableUpload();
-        $upload->employee->update(['flexitime' => true]);
-
-        Livewire::test(ListDtrUploads::class)
-            ->mountAction(TestAction::make('view')->table($upload))
-            ->assertMountedActionModalSee('8:00 AM – 12:00 PM, 1:00 PM – 5:00 PM · Flexi');
     }
 
     public function test_the_search_finds_a_dtr_by_its_printed_name_without_a_column_for_it(): void

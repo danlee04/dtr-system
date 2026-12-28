@@ -393,14 +393,12 @@ grid's own size made them loud).
 The modal over the DTR uploads list, headed with the employee's name and the
 month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
 
-- **Who:** the photo or initials (`x-filament::avatar`), then the plantilla item
-  and office, the schedule the month was measured against (ending "· Flexi"
-  for an employee on flexitime), and the printed name
-  with who uploaded it (`.dtr-record-head`, `.dtr-record-line`, `.dtr-record-sub`).
+- **No head:** no who-is-this head since 2026-12-28 (HR); the modal's title
+  says whose.
 - **Cards:** the employee page's cards (`.dtr-profile-card`), grey, filling the
   row: Late and Undertime in hours and minutes ("1 hr 13 min"; under an hour the minutes alone, "48 min", never "0 hrs"; as the Monthly Summary shows them); Late + undertime leads with the CSC days ("2.158 days", "equivalent to leave credits"), its hours in the label,
-  Absent (the days, with "2.000 days from SL, then VL" under them), and Blanks to fill, which turns
-  `is-warning` (amber tint) while any blank is left. A DTR that is not computed
+  and Absent (the days, with "2.000 days from SL, then VL" under them). No
+  Blanks to fill card since 2026-12-28 (HR): the blanks show in the days. A DTR that is not computed
   shows one warning sentence instead (`.dtr-record-warning`).
 - **Hours, not minutes:** since 2026-11-20 every late and undertime figure is in that
   hours format: each day's Late and Undertime cells, the DTR list, the dashboard's
@@ -463,8 +461,9 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
   no fill-in action registered): a section headed with the month, the schedule
   and printed name as its description, a Month picker in `afterHeader`, then a
   `.dtr-record-callout` ("Something wrong? Bring your signed DTR to HR…"). The
-  who-is-this heading, the Add text and the + Add legend item drop out, and
-  Blanks to fill reads **Missing taps**.
+  schedule ends "· Flexi" for an employee on flexitime. The Add text and the
+  + Add legend item drop out, and an amber-when-left **Missing taps** card
+  joins the cards.
 
 ### Badges
 
@@ -728,7 +727,7 @@ Everyone's own page, from the user menu (`App\Filament\Pages\Auth\ChangePassword
 | Empty | An empty-state component | Lists and grids with nothing to show |
 | Locked | The value as text, a lock icon, and one line saying why | "Taken this year" of an opening already in use |
 | In use | Still an input, a lock icon and "In use: a change is saved as an adjustment dated today"; Save asks first, naming each change | Opening balances that credits or leave have posted against |
-| To fill | A dashed amber "+ Add" in the blank, and an amber Blanks to fill card | A DTR's blanks that HR can fill from the signed paper |
+| To fill | A dashed amber "+ Add" in the blank | A DTR's blanks that HR can fill from the signed paper |
 | Filled by HR | The time, then a blue "HR" tag, and the reason in Notes | A time HR copied into a DTR's blank |
 | Stale | A line saying how old the figures are | The dashboard's DTR figures, kept 10 minutes |
 

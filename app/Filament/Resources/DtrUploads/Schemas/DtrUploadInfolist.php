@@ -86,14 +86,13 @@ class DtrUploadInfolist
     public static function viewData(DtrUpload $record, bool $mine = false): array
     {
         $computed = $record->isComputed() ? $record->computed() : null;
-        $uploaded = 'Uploaded '.$record->created_at->format('M j, Y').($record->uploadedBy ? " by {$record->uploadedBy->name}" : '');
         $rows = self::rows($record, $computed);
 
         return [
             'upload' => $record,
             'mine' => $mine,
-            'printed' => "Printed as {$record->employee_name} · {$uploaded}",
-            'schedule' => $computed !== null ? self::schedule($record) : null,
+            // My DTR's heading; HR's view has none (HR, 2026-12-28).
+            'schedule' => $mine && $computed !== null ? self::schedule($record) : null,
             'cards' => $computed !== null ? self::cards($computed, $mine) : [],
             'notComputed' => match (true) {
                 $computed !== null => null,
@@ -161,8 +160,12 @@ class DtrUploadInfolist
             // The days of leave first, by the CSC table, then the hours they come from (HR, 2026-11-18).
             ['label' => 'Late + undertime · '.self::hours($dtr->late + $dtr->undertime), 'value' => $dtr->dayEquivalent.' '.Str::plural('day', (float) $dtr->dayEquivalent === 1.0 ? 1 : 2), 'detail' => 'equivalent to leave credits', 'icon' => Heroicon::OutlinedCalculator, 'tone' => null],
             ['label' => 'Absent', 'value' => self::count($dtr->absent, 'day'), 'detail' => bccomp($dtr->absentCharge, '0', 3) > 0 ? self::count((float) $dtr->absentCharge, 'day', $dtr->absentCharge).' from SL, then VL' : 'None', 'icon' => Heroicon::OutlinedUserMinus, 'tone' => null],
-            ['label' => $mine ? 'Missing taps' : 'Blanks to fill', 'value' => (string) $blanks, 'detail' => $blanks > 0 ? 'on '.self::count($dtr->daysMissingTaps, 'date') : 'None', 'icon' => Heroicon::OutlinedPencilSquare, 'tone' => $blanks > 0 ? 'is-warning' : null],
         ];
+
+        // The employee's, to bring to HR; HR finds the blanks in the days (HR, 2026-12-28).
+        if ($mine) {
+            $cards[] = ['label' => 'Missing taps', 'value' => (string) $blanks, 'detail' => $blanks > 0 ? 'on '.self::count($dtr->daysMissingTaps, 'date') : 'None', 'icon' => Heroicon::OutlinedPencilSquare, 'tone' => $blanks > 0 ? 'is-warning' : null];
+        }
 
         if ($dtr->daysWithoutSchedule > 0) {
             $cards[] = ['label' => 'Without a schedule', 'value' => self::count($dtr->daysWithoutSchedule, 'day'), 'detail' => 'not judged until one is set', 'icon' => Heroicon::OutlinedCalendarDays, 'tone' => 'is-warning'];

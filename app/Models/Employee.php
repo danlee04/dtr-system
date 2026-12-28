@@ -82,12 +82,6 @@ class Employee extends Model
         return SalarySchedule::monthlySalary($this->salary_grade, $this->salary_step ?? 1, $year ?? today()->year);
     }
 
-    /** "2019-0042 · Nursing Service", or the office alone for staff with no plantilla item. */
-    public function itemAndOffice(): string
-    {
-        return collect([$this->plantilla_item, $this->office?->name ?? 'No office'])->filter()->implode(' · ');
-    }
-
     /** "Dela Cruz, Juan S. — 2019-0042", or the name alone: a pick list's line. */
     public function nameAndItem(): string
     {

@@ -63,6 +63,16 @@ class MyDtrTest extends TestCase
             ->assertDontSee('Add P.M. departure, Fri, Oct 2');
     }
 
+    public function test_a_flexitime_employees_dtr_says_flexi(): void
+    {
+        $employee = $this->signedInEmployee();
+        $employee->update(['flexitime' => true]);
+        $this->upload($employee, '2026-10', '2026-10-02', ['am_arrival' => '08:14']);
+
+        Livewire::test(MyDtr::class)
+            ->assertSee('8:00 AM – 12:00 PM, 1:00 PM – 5:00 PM · Flexi');
+    }
+
     public function test_another_employees_dtr_cannot_be_opened_by_changing_the_month(): void
     {
         $employee = $this->signedInEmployee();

@@ -1056,20 +1056,9 @@
     }
 
     /*
-     * A DTR's view: whose it is beside their photo or initials, the month in
-     * cards that fill the row, then its days (grid classes in entry-grid).
+     * A DTR's view: the month in cards that fill the row, then its days (grid
+     * classes in entry-grid). The title above says whose.
      */
-    .dtr-record-head {
-        display: flex;
-        align-items: center;
-        gap: calc(var(--spacing) * 3);
-        margin-bottom: calc(var(--spacing) * 4);
-    }
-
-    .dtr-record-line {
-        font-size: var(--text-sm);
-        font-weight: var(--font-weight-medium);
-    }
 
     .dtr-record-sub,
     .dtr-record-desc,
