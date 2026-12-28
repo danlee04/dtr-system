@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\DtrUploads\Actions;
 
+use App\Enums\AttendanceStatus;
 use App\Enums\DtrSlot;
 use App\Enums\ManualTapReason;
 use App\Filament\Resources\DtrUploads\Schemas\DtrUploadInfolist;
@@ -14,6 +15,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Utilities\Get;
@@ -32,7 +34,8 @@ use Illuminate\Support\HtmlString;
  * time HR filled, over the DTR's view, and shows that date's four slots. A
  * printed time can be corrected when the device got it wrong (HR,
  * 2026-11-18), or erased when nobody tapped it; any blank can be typed in,
- * as the device can print a tap in the wrong column (HR, 2026-12-28).
+ * as the device can print a tap in the wrong column, except on a rest day,
+ * holiday or suspension, where nothing is computed (HR, 2026-12-28).
  *
  * The date and slot come from the browser, so every step works the date out
  * again from the DTR on the server and acts on nothing else.
@@ -72,7 +75,7 @@ class FillDayAction extends Action
             })
             ->extraAttributes(fn (DtrUpload $record, array $arguments): array => self::triggerAttributes($record, $arguments))
             ->authorize('update')
-            ->visible(fn (DtrUpload $record, array $arguments): bool => self::day($record, $arguments) !== null)
+            ->visible(fn (DtrUpload $record, array $arguments): bool => in_array(DtrSlot::tryFrom((string) ($arguments['slot'] ?? '')), self::day($record, $arguments)['editable'] ?? [], true))
             ->modalHeading(fn (DtrUpload $record, array $arguments): string => 'Times for '.(self::day($record, $arguments)['date'] ?? null)?->format('D, M j'))
             ->modalDescription(fn (DtrUpload $record, array $arguments): string => self::description($record, $arguments))
             ->modalWidth(Width::TwoExtraLarge)
@@ -155,8 +158,8 @@ class FillDayAction extends Action
     }
 
     /**
-     * The date asked for, if it is on this DTR: its four slots, the printed
-     * times, the times HR filled, and the blanks the computation asks for.
+     * The date asked for, if it is on this DTR: the slots HR may type in, the
+     * printed times, the times HR filled, and the blanks the computation asks for.
      *
      * @param  array<string, mixed>  $arguments
      * @return array{date: CarbonImmutable, row: ?DtrDay, filled: Collection<string, ManualTap>, editable: list<DtrSlot>, needed: list<DtrSlot>, schedule: array<string, string>}|null
@@ -175,7 +178,14 @@ class FillDayAction extends Action
             ->mapWithKeys(fn (DtrSlot $slot): array => [$slot->value => $record->filledTimes()->get("{$value} {$slot->value}")])
             ->filter();
 
-        return ['date' => $date, 'row' => $row, 'filled' => $filled, 'editable' => DtrSlot::cases(), 'needed' => $result->fillable, 'schedule' => $result->scheduleTimes];
+        // The blanks of a rest day, holiday or suspension take no time, as nothing on it is computed;
+        // a printed time can still be fixed, such as a duty's time out the morning after (HR, 2026-12-28).
+        $editable = ! in_array($result->status, [AttendanceStatus::RestDay, AttendanceStatus::Holiday, AttendanceStatus::Suspended], true) ? DtrSlot::cases() : array_values(array_filter(
+            DtrSlot::cases(),
+            fn (DtrSlot $slot): bool => $row?->{$slot->value} !== null || in_array($slot, $result->fillable, true) || $filled->has($slot->value),
+        ));
+
+        return $editable === [] ? null : ['date' => $date, 'row' => $row, 'filled' => $filled, 'editable' => $editable, 'needed' => $result->fillable, 'schedule' => $result->scheduleTimes];
     }
 
     /**
@@ -298,21 +308,24 @@ class FillDayAction extends Action
 
         return [
             Grid::make(['default' => 2, 'sm' => 4])
-                ->schema(array_map(fn (DtrSlot $slot): TimePicker => TimePicker::make($slot->value)
-                    ->label($slot->getLabel())
+                ->schema(array_map(fn (DtrSlot $slot): TextEntry|TimePicker => ! in_array($slot, $day['editable'], true)
+                    // A blank of a rest day, holiday or suspension.
+                    ? TextEntry::make("shown_{$slot->value}")->label($slot->getLabel())->state('—')
+                    : TimePicker::make($slot->value)
+                        ->label($slot->getLabel())
                         // No "(optional)": none is needed on its own, but one of them is.
-                    ->afterLabel(null)
-                    ->seconds(false)
-                    ->autofocus($slot === $focus)
-                    // Where the time came from, beside the label, not on a line of its own. None is required:
-                    // a printed time can be erased too, when nobody tapped it (HR, 2026-12-28).
-                    ->hint(match (true) {
-                        ($printed = $day['row']?->{$slot->value}) !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
-                        $printed !== null => 'Printed',
-                        $day['filled']->has($slot->value) => 'By HR',
-                        default => null,
-                    })
-                    ->rules([self::inOrder($slot, $day)]),
+                        ->afterLabel(null)
+                        ->seconds(false)
+                        ->autofocus($slot === $focus)
+                        // Where the time came from, beside the label, not on a line of its own. None is required:
+                        // a printed time can be erased too, when nobody tapped it (HR, 2026-12-28).
+                        ->hint(match (true) {
+                            ($printed = $day['row']?->{$slot->value}) !== null && $day['filled']->has($slot->value) => 'Printed '.DtrUploadInfolist::clock($printed),
+                            $printed !== null => 'Printed',
+                            $day['filled']->has($slot->value) => 'By HR',
+                            default => null,
+                        })
+                        ->rules([self::inOrder($slot, $day)]),
                     DtrSlot::cases())),
             Radio::make('reason')
                 ->options(ManualTapReason::class)

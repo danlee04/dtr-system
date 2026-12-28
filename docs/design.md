@@ -429,7 +429,9 @@ month. Its pieces, top to bottom (`filament/dtr-uploads/dtr.blade.php`):
   2026-12-28): it shows struck out (`<s>`) with the HR tag, its tooltip
   "Printed 12:15 PM, erased · …", and the day reads it as a blank. Any other blank is a bare grey "+" (`.dtr-grid-spare`, tooltip "Add a
   time", the same `aria-label`), as the device can print a tap in the wrong
-  column (HR, 2026-12-28); a blank showing an OB's or leave's time is not.
+  column (HR, 2026-12-28); a blank showing an OB's or leave's time is not, nor
+  one on a rest day, holiday or suspension, where nothing is computed (their
+  printed times stay links).
 - **+ OB/Leave** beside the status of a day with a part that has no tap (absent,
   or a half with both taps blank), with an `aria-label` naming the date. It opens
   "OB, TO, leave or gate pass from Fri, Oct 16": the OB, Leave & Gate Pass form

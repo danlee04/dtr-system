@@ -5,6 +5,7 @@ namespace Tests\Feature\DtrUploads;
 use App\Enums\DtrSlot;
 use App\Enums\EmploymentStatus;
 use App\Enums\ExceptionType;
+use App\Enums\HolidayType;
 use App\Enums\LeaveCoverage;
 use App\Enums\LedgerKind;
 use App\Enums\ManualTapReason;
@@ -13,9 +14,11 @@ use App\Models\DayException;
 use App\Models\DtrDay;
 use App\Models\DtrUpload;
 use App\Models\Employee;
+use App\Models\Holiday;
 use App\Models\LeaveApplication;
 use App\Models\LeaveLedgerEntry;
 use App\Models\ManualTap;
+use App\Models\RosterEntry;
 use App\Models\Schedule;
 use App\Models\ScheduleAssignment;
 use App\Models\User;
@@ -573,19 +576,39 @@ class DtrUploadResourceTest extends TestCase
 
     public function test_hr_adds_a_time_into_a_blank_the_computation_does_not_ask_for(): void
     {
-        // The device can print a tap in the wrong column, so any blank takes a time (HR, 2026-12-28); October 3 is a Saturday.
+        // The device can print a tap in the wrong column, so any blank of a day takes a time (HR, 2026-12-28): on 6 AM to 2 PM, the lunch columns too.
         $this->actingAs(User::factory()->create());
         $upload = $this->uploadWithoutTimeOut();
+        $morning = Schedule::factory()->rosterOnly()->create(['block1_in' => '06:00', 'block1_out' => '14:00', 'block2_in' => null, 'block2_out' => null]);
+        RosterEntry::factory()->for($upload->employee)->create(['date' => '2026-10-06', 'schedule_id' => $morning->id]);
 
         Livewire::test(ListDtrUploads::class)
             ->mountAction(TestAction::make('view')->table($upload))
-            ->assertMountedActionModalSee('Add A.M. arrival, Sat, Oct 3');
+            ->assertMountedActionModalSee('Add A.M. departure, Tue, Oct 6');
 
         Livewire::test(ListDtrUploads::class)
-            ->callAction($this->fillIn($upload, '2026-10-03', DtrSlot::AmArrival), data: ['am_arrival' => '08:00', 'reason' => ManualTapReason::ForgotToTap->value])
+            ->callAction($this->fillIn($upload, '2026-10-06', DtrSlot::AmDeparture), data: ['am_departure' => '10:00', 'reason' => ManualTapReason::ForgotToTap->value])
             ->assertHasNoFormErrors();
 
-        $this->assertSame('08:00:00', ManualTap::sole()->time);
+        $this->assertSame('10:00:00', ManualTap::sole()->time);
+    }
+
+    public function test_the_blanks_of_a_rest_day_holiday_or_suspension_take_no_time(): void
+    {
+        // Nothing on them is computed (HR, 2026-12-28); October 3 is a Saturday.
+        $this->actingAs(User::factory()->create());
+        $upload = $this->uploadWithoutTimeOut();
+        Holiday::factory()->create(['date' => '2026-10-05']);
+        Holiday::factory()->create(['date' => '2026-10-07', 'type' => HolidayType::Suspension]);
+
+        Livewire::test(ListDtrUploads::class)
+            ->mountAction(TestAction::make('view')->table($upload))
+            ->assertMountedActionModalDontSee(['Add A.M. arrival, Sat, Oct 3', 'Add A.M. arrival, Mon, Oct 5', 'Add A.M. arrival, Wed, Oct 7'])
+            ->assertMountedActionModalSee('Add A.M. arrival, Tue, Oct 6');
+
+        foreach (['2026-10-03', '2026-10-05', '2026-10-07'] as $date) {
+            Livewire::test(ListDtrUploads::class)->assertActionHidden($this->fillIn($upload, $date, DtrSlot::AmArrival));
+        }
     }
 
     public function test_a_fill_in_left_open_while_the_month_is_reprinted_saves_nothing(): void
