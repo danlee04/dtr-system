@@ -827,12 +827,13 @@ Intentional exceptions:
   open by a chevron: a card per code (`.dtr-roster-code`), the code bold in blue and
   its hours under it a block a line; OFF grey, Blank dashed. A two-day code (Days
   covered 2 on the schedule, such as 4 PM to 8 AM; 2026-12-02) adds "2 days" under its
-  hours, and the box after one is locked the moment the code is typed: disabled,
-  emptied, shaded like a weekend (`--grid-weekend`) with a grey "↳" and the
-  not-allowed cursor, its tooltip "Part of the 4:00 PM – 8:00 AM duty on Nov 2"
-  (`.dtr-grid-input.is-covered`), which its aria-label reads out too. Erasing the code
-  before a save unlocks it and gives back what it held. Day 1 is locked the same way by
-  a two-day code on the month before's last day.
+  hours, and the box after one is marked the moment the code is typed: shaded like a
+  weekend (`--grid-weekend`) with a grey "↳" while blank, its tooltip "Part of the
+  4:00 PM – 8:00 AM duty on Nov 2. A code typed here is another duty, from this day."
+  (`.dtr-grid-input.is-covered`), which its aria-label reads out too. It stays open: a
+  code there is a duty starting that day, as back-to-back 4 PM to 8 AM duties
+  (2026-12-28). Erasing the code clears the mark. Day 1 is marked the same way by a
+  two-day code on the month before's last day.
 
 - **Paper documents** (the HRM-07 leave form) use raw hex and Arial: they are
   printed forms, not screens.

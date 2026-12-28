@@ -145,21 +145,27 @@ class DutyRosterPageTest extends TestCase
             ->assertSee('Json, Pat');
     }
 
-    public function test_the_day_after_a_two_day_code_is_locked(): void
+    public function test_the_day_after_a_two_day_code_is_marked_but_takes_a_code(): void
     {
         $this->sixteen();
 
-        Livewire::test(DutyRoster::class)
+        $page = Livewire::test(DutyRoster::class)
             ->set('month', '2026-11')
             ->assertDontSeeHtml('placeholder="↳"')
             ->set("cells.{$this->juan->id}.2", '16h')
             ->assertSeeHtml('placeholder="↳"')
-            ->assertSee('Part of the 4:00 PM – 8:00 AM duty on Nov 2')
-            // Read out too, as the locked box cannot take focus to show its tooltip.
+            ->assertSee('Part of the 4:00 PM – 8:00 AM duty on Nov 2. A code typed here is another duty, from this day.')
             ->assertSeeHtml('aria-label="Dela Cruz, Juan S., Nov 3, part of the 4:00 PM – 8:00 AM duty on Nov 2"');
+
+        // Open, for a duty that starts that day too (HR, 2026-12-28).
+        $this->assertDoesNotMatchRegularExpression('/aria-label="Dela Cruz, Juan S., Nov 3[^"]*"[^>]*disabled/', $page->html());
+
+        $page->set("cells.{$this->juan->id}.3", '16H')->call('save');
+
+        $this->assertSame(2, RosterEntry::count());
     }
 
-    public function test_erasing_a_two_day_code_unlocks_the_next_day(): void
+    public function test_erasing_a_two_day_code_clears_the_next_days_mark(): void
     {
         $this->sixteen();
 
@@ -170,7 +176,7 @@ class DutyRosterPageTest extends TestCase
             ->assertDontSeeHtml('placeholder="↳"');
     }
 
-    public function test_the_first_of_the_month_is_locked_by_a_duty_on_the_last_day_before(): void
+    public function test_the_first_of_the_month_is_marked_by_a_duty_on_the_last_day_before(): void
     {
         RosterEntry::factory()->for($this->juan)->create(['date' => '2026-10-31', 'schedule_id' => $this->sixteen()->id]);
 

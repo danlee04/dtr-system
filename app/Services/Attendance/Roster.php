@@ -44,7 +44,7 @@ final class Roster
 
     /**
      * Every employee on the grid and every day of the month, '' where there
-     * is no entry or the day is part of a two-day duty.
+     * is no entry.
      *
      * @return array<int, array<int, string>> employee id → day of the month → code
      */
@@ -52,18 +52,14 @@ final class Roster
     {
         $employees = $this->employees($office);
         $entries = $this->entries($employees->modelKeys(), $month);
-        $twoDay = $this->twoDayCodes();
-        $carriedIn = $this->carriedInFor($employees->modelKeys(), $month);
         $grid = [];
 
         foreach ($employees as $employee) {
-            $previous = $carriedIn[$employee->id] ?? '';
-
             foreach (range(1, $month->daysInMonth) as $day) {
                 $entry = $entries->get("{$employee->id}.{$day}");
 
-                $grid[$employee->id][$day] = $previous = match (true) {
-                    isset($twoDay[$previous]), $entry === null => '',
+                $grid[$employee->id][$day] = match (true) {
+                    $entry === null => '',
                     $entry->schedule === null => self::OFF,
                     default => $entry->schedule->code,
                 };
@@ -75,7 +71,7 @@ final class Roster
 
     /**
      * The codes of the schedules that take the next day too, active or not,
-     * so an older month still locks.
+     * so an older month still marks it.
      *
      * @return array<string, string> code → "4:00 PM – 8:00 AM"
      */
@@ -107,9 +103,8 @@ final class Roster
      * Only the cells sent change, so a row the page never showed keeps its
      * month; cells for anyone not on the grid (outside the office, when there
      * is one, or inactive), or for days the month does not have, are ignored.
-     * The day after a two-day code, typed or saved, is blank whatever it holds,
-     * so its entry is removed, sent or not; after the month's last day, that is
-     * the next month's first, which may have been typed ahead.
+     * The day after a two-day code is part of that duty while blank; a code
+     * there is another duty, from that day (HR, 2026-12-28).
      *
      * @param  array<int|string, mixed>  $cells  employee id → day → typed code
      * @return int the number of entries added, changed or removed
@@ -124,41 +119,25 @@ final class Roster
         $employees = $this->employees($office)
             ->filter(fn (Employee $employee): bool => is_array($cells[$employee->id] ?? null));
         $entries = $this->entries($employees->modelKeys(), $month);
-        $twoDay = $this->twoDayCodes();
-        $carriedIn = $this->carriedInFor($employees->modelKeys(), $month);
 
         /** @var array<string, array{employee_id: int, date: CarbonImmutable, schedule_id: int|null}> $set */
         $set = [];
         /** @var list<string> $remove */
         $remove = [];
-        /** @var list<int> $nextMonthsFirst employees whose last day holds a two-day code */
-        $nextMonthsFirst = [];
         $errors = [];
 
         foreach ($employees as $employee) {
             $row = $cells[$employee->id];
-            // The code before each day as it will be saved, which tells whether a two-day duty takes the day.
-            $previous = $carriedIn[$employee->id] ?? '';
 
             foreach (range(1, $month->daysInMonth) as $day) {
                 $key = "{$employee->id}.{$day}";
 
-                if (isset($twoDay[$previous])) {
-                    $remove[] = $key;
-                    $previous = '';
-
-                    continue;
-                }
-
                 if (! array_key_exists($day, $row)) {
-                    $entry = $entries->get($key);
-                    $previous = $entry === null ? '' : ($entry->schedule?->code ?? self::OFF);
-
                     continue;
                 }
 
                 $typed = is_scalar($row[$day]) ? trim((string) $row[$day]) : '';
-                $code = $previous = mb_strtoupper($typed);
+                $code = mb_strtoupper($typed);
                 $date = $month->setDay($day);
 
                 if ($code === '') {
@@ -173,10 +152,6 @@ final class Roster
                     $errors["cells.{$key}"] = "\"{$typed}\" for {$employee->full_name} on {$date->format('M j')} is not a schedule code.";
                 }
             }
-
-            if (isset($twoDay[$previous])) {
-                $nextMonthsFirst[] = $employee->id;
-            }
         }
 
         if ($errors !== []) {
@@ -185,19 +160,8 @@ final class Roster
 
         // Through the model, one row at a time, so the activity log sees each
         // change, and only where the cell differs from what is stored.
-        return DB::transaction(function () use ($set, $remove, $entries, $nextMonthsFirst, $month): int {
+        return DB::transaction(function () use ($set, $remove, $entries): int {
             $changes = 0;
-
-            if ($nextMonthsFirst !== []) {
-                RosterEntry::query()
-                    ->whereIn('employee_id', $nextMonthsFirst)
-                    ->whereDate('date', $month->addMonth())
-                    ->get()
-                    ->each(function (RosterEntry $entry) use (&$changes): void {
-                        $entry->delete();
-                        $changes++;
-                    });
-            }
 
             foreach ($remove as $key) {
                 if ($entries->has($key)) {

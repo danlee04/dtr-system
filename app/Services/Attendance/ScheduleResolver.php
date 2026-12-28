@@ -14,8 +14,8 @@ use Illuminate\Support\Collection;
 
 /**
  * Answers "what is this employee's day on this date?" in a fixed order, the
- * first rule that applies winning: not employed, then the day after a two-day
- * duty, then the roster, then the fixed schedule (with its weekdays and the
+ * first rule that applies winning: not employed, then a duty rostered on the
+ * day, then the day after a two-day duty, then the rest of the roster, then the fixed schedule (with its weekdays and the
  * holidays), then no schedule. The system never guesses a schedule nobody set.
  */
 final class ScheduleResolver
@@ -106,8 +106,9 @@ final class ScheduleResolver
             return new ResolvedDay(DayKind::NotEmployed);
         }
 
-        // A 4 PM to 8 AM duty takes the next day too, whatever else that day holds (HR, 2026-12-02).
-        if ($previous?->kind === DayKind::WorkDay && $previous->schedule?->days_covered === 2) {
+        // A 4 PM to 8 AM duty takes the next day too (HR, 2026-12-02), unless another duty starts on it,
+        // as Fuentes's on Nov 14 and again on Nov 15 (HR, 2026-12-28).
+        if ($previous?->kind === DayKind::WorkDay && $previous->schedule?->days_covered === 2 && $entry?->schedule === null) {
             return new ResolvedDay(DayKind::DutyContinued);
         }
 

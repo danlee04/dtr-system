@@ -108,7 +108,7 @@
                     </thead>
                     <tbody>
                         @foreach ($employees as $employee)
-                            {{-- The code before each day, as typed: a two-day code locks the day after it, which then locks nothing. --}}
+                            {{-- The code before each day, as typed: a two-day code marks the day after it. --}}
                             @php
                                 $previous = $carriedIn[$employee->id] ?? '';
                             @endphp
@@ -122,7 +122,7 @@
                                         $cell = "cells.{$employee->id}.{$day->day}";
                                         $coveredBy = $twoDayCodes[$previous] ?? null;
                                         $typed = $cells[$employee->id][$day->day] ?? '';
-                                        $previous = $coveredBy === null && is_scalar($typed) ? mb_strtoupper(trim((string) $typed)) : '';
+                                        $previous = is_scalar($typed) ? mb_strtoupper(trim((string) $typed)) : '';
                                     @endphp
                                     <td @class(['dtr-grid-weekend' => $day->isWeekend()])>
                                         <div @class(['fi-input-wrp', 'fi-invalid' => $errors->has($cell)])>
@@ -138,10 +138,9 @@
                                                     data-dtr-label="{{ $employee->full_name }}, {{ $day->format('M j') }}"
                                                     data-dtr-date="{{ $day->format('M j') }}"
                                                     @if ($coveredBy !== null)
-                                                        disabled
                                                         data-dtr-covered
                                                         placeholder="↳"
-                                                        title="Part of the {{ $coveredBy }} duty on {{ $day->subDay()->format('M j') }}"
+                                                        title="Part of the {{ $coveredBy }} duty on {{ $day->subDay()->format('M j') }}. A code typed here is another duty, from this day."
                                                     @endif
                                                 />
                                             </div>
@@ -169,14 +168,13 @@
                 @else
                     <x-filament::badge color="warning" wire:dirty>Unsaved changes</x-filament::badge>
                 @endif
-                <span class="dtr-grid-hint">A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule. Type a code from the list above, or OFF for a day off. A code marked 2 days takes the next day too, which is locked. Save keeps every page and office, not only the one on screen.</span>
+                <span class="dtr-grid-hint">A schedule code for each day for staff whose duty changes; a blank day follows their fixed schedule. Type a code from the list above, or OFF for a day off. A code marked 2 days takes the next day too (↳); type a code there only for another duty that starts that day. Save keeps every page and office, not only the one on screen.</span>
             </div>
 
             {{--
-                Locks the day after a two-day code the moment it is typed, and unlocks it when the code is
-                erased, without waiting for the server, which draws the same lock on every render. A
-                locked day is emptied, as Save would leave it blank anyway (HR, 2026-12-02), and gets
-                back what it held if the code is erased again before a save, so a slip loses nothing.
+                Marks the day after a two-day code the moment it is typed, and clears the mark when the
+                code is erased, without waiting for the server, which draws the same mark on every render.
+                The day stays open: a code there is another duty, from that day (HR, 2026-12-28).
             --}}
             <script>
                 (() => {
@@ -185,35 +183,20 @@
 
                     const codeOf = (input) => input.value.trim().toUpperCase();
 
-                    // Emptied while still enabled, so every browser passes the blank to wire:model.
                     const lock = (cell, reason) => {
-                        if (cell.value !== '') {
-                            cell.dataset.dtrWas = cell.value;
-                            cell.value = '';
-                            cell.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
-
-                        cell.disabled = true;
                         cell.dataset.dtrCovered = '';
                         cell.classList.add('is-covered');
                         cell.placeholder = '↳';
-                        cell.title = `Part of the ${reason}`;
+                        cell.title = `Part of the ${reason}. A code typed here is another duty, from this day.`;
                         cell.setAttribute('aria-label', `${cell.dataset.dtrLabel}, part of the ${reason}`);
                     };
 
                     const unlock = (cell) => {
-                        cell.disabled = false;
                         delete cell.dataset.dtrCovered;
                         cell.classList.remove('is-covered');
                         cell.placeholder = '';
                         cell.removeAttribute('title');
                         cell.setAttribute('aria-label', cell.dataset.dtrLabel);
-
-                        if ('dtrWas' in cell.dataset) {
-                            cell.value = cell.dataset.dtrWas;
-                            delete cell.dataset.dtrWas;
-                            cell.dispatchEvent(new Event('input', { bubbles: true }));
-                        }
                     };
 
                     document.addEventListener('input', (event) => {

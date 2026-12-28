@@ -110,12 +110,23 @@ class ScheduleResolverTest extends TestCase
     public function test_the_day_after_a_two_day_duty_is_part_of_it(): void
     {
         RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-02', 'schedule_id' => $this->sixteen()->id]);
-        // Left from before the duty was typed; the duty wins.
-        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-03', 'schedule_id' => $this->night->id]);
+        // OFF there is no duty either.
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-03', 'schedule_id' => null]);
 
         $this->assertSame(DayKind::WorkDay, $this->day('2026-11-02')->kind);
         $this->assertSame(DayKind::DutyContinued, $this->day('2026-11-03')->kind);
         $this->assertTrue($this->day('2026-11-04')->schedule->is($this->regular));
+    }
+
+    public function test_a_duty_rostered_on_the_day_after_a_two_day_duty_is_its_own(): void
+    {
+        // Back to back, as Fuentes's 4 PM to 8 AM on Nov 14 and again on Nov 15 (HR, 2026-12-28).
+        $sixteen = $this->sixteen();
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-02', 'schedule_id' => $sixteen->id]);
+        RosterEntry::factory()->for($this->employee)->create(['date' => '2026-11-03', 'schedule_id' => $sixteen->id]);
+
+        $this->assertTrue($this->day('2026-11-03')->schedule->is($sixteen));
+        $this->assertSame(DayKind::DutyContinued, $this->day('2026-11-04')->kind);
     }
 
     public function test_the_first_of_the_month_after_a_two_day_duty_on_the_last_day(): void
